@@ -1,0 +1,376 @@
+package principal;
+
+import java.util.Scanner;
+
+import clases.Usuario;
+import enums.Rol;
+import servicios.UsuarioServicio;
+import excepciones.DatosInvalidosException;
+import excepciones.PermisoDenegadoException;
+import excepciones.UsuarioDuplicadoException;
+import excepciones.UsuarioNoEncontradoException;
+
+public class MenuUsuario {
+
+    private final Scanner scanner;
+    private final UsuarioServicio usuarioServicio;
+
+    public MenuUsuario(Scanner scanner, UsuarioServicio usuarioServicio) {
+        this.scanner = scanner;
+        this.usuarioServicio = usuarioServicio;
+    }
+
+    // CREAR ADMINISTRADOR INICIAL
+
+    public void crearAdministradorInicial() {
+
+        boolean creado = false;
+
+        while (!creado) {
+
+            System.out.println("\n=== CREAR ADMINISTRADOR INICIAL ===");
+
+            try {
+
+                String nombre = leerTexto("Nombre: ");
+                String apellido = leerTexto("Apellido: ");
+                String email = leerTexto("Email: ");
+                String contrasena = leerTexto("Contraseña: ");
+
+                usuarioServicio.crearAdministradorInicial(
+                        nombre, apellido, email, contrasena);
+
+                System.out.println("Administrador creado correctamente");
+                creado = true;
+
+            } catch (DatosInvalidosException |
+                     UsuarioDuplicadoException |
+                     PermisoDenegadoException e) {
+
+                System.out.println("Error: " + e.getMessage());
+            }
+        }
+    }
+
+    // MENU DE INICIO
+
+    public void iniciar() {
+
+        int opcion;
+
+        do {
+
+            System.out.println("\n=== SISTEMA E-COMMERCE ===");
+            System.out.println("1. Iniciar sesion");
+            System.out.println("0. Salir");
+
+            opcion = leerEntero("Seleccione una opcion: ");
+
+            switch (opcion) {
+
+                case 1:
+                    iniciarSesion();
+                    break;
+
+                case 0:
+                    System.out.println("Hasta luego");
+                    break;
+
+                default:
+                    System.out.println("Opcion invalida");
+            }
+
+        } while (opcion != 0);
+    }
+
+    // INICIAR SESION
+
+    private void iniciarSesion() {
+
+        try {
+
+            System.out.println("\n=== INICIO DE SESION ===");
+
+            String email = leerTexto("Email: ");
+            String contrasena = leerTexto("Contraseña: ");
+
+            Usuario usuario = usuarioServicio.iniciarSesion(
+                    email, contrasena);
+
+            System.out.println("Bienvenido " + usuario.getNombre());
+            System.out.println("Rol: " + usuario.getRol());
+
+            if (usuario.getRol() == Rol.ADMINISTRADOR) {
+
+                gestionarUsuarios(usuario);
+
+            } else {
+
+                System.out.println("Menu del rol pendiente de desarrollo");
+            }
+
+        } catch (DatosInvalidosException |
+                 PermisoDenegadoException e) {
+
+            System.out.println("Error: " + e.getMessage());
+        }
+    }
+
+    // MENU DE GESTION DE USUARIOS
+
+    private void gestionarUsuarios(Usuario administrador) {
+
+        int opcion;
+
+        do {
+
+            System.out.println("\n=== GESTION DE USUARIOS ===");
+            System.out.println("1. Registrar usuario");
+            System.out.println("2. Modificar usuario");
+            System.out.println("3. Eliminar usuario");
+            System.out.println("4. Buscar usuario");
+            System.out.println("5. Listar usuarios");
+            System.out.println("6. Activar usuario");
+            System.out.println("7. Desactivar usuario");
+            System.out.println("0. Cerrar sesion");
+
+            opcion = leerEntero("Seleccione una opcion: ");
+
+            try {
+
+                switch (opcion) {
+
+                    case 1:
+                        registrarUsuario(administrador);
+                        break;
+
+                    case 2:
+                        modificarUsuario(administrador);
+                        break;
+
+                    case 3:
+                        eliminarUsuario(administrador);
+                        break;
+
+                    case 4:
+                        buscarUsuario(administrador);
+                        break;
+
+                    case 5:
+                        listarUsuarios(administrador);
+                        break;
+
+                    case 6:
+                        activarUsuario(administrador);
+                        break;
+
+                    case 7:
+                        desactivarUsuario(administrador);
+                        break;
+
+                    case 0:
+                        System.out.println("Sesion cerrada");
+                        break;
+
+                    default:
+                        System.out.println("Opcion invalida");
+                }
+
+            } catch (DatosInvalidosException |
+                     UsuarioDuplicadoException |
+                     UsuarioNoEncontradoException |
+                     PermisoDenegadoException |
+                     IllegalStateException e) {
+
+                System.out.println("Error: " + e.getMessage());
+            }
+
+        } while (opcion != 0);
+    }
+
+    // REGISTRAR USUARIO
+
+    private void registrarUsuario(Usuario administrador)
+            throws DatosInvalidosException,
+                   UsuarioDuplicadoException,
+                   PermisoDenegadoException {
+
+        String nombre = leerTexto("Nombre: ");
+        String apellido = leerTexto("Apellido: ");
+        String email = leerTexto("Email: ");
+        String contrasena = leerTexto("Contraseña: ");
+
+        Rol rol = seleccionarRol();
+
+        usuarioServicio.registrar(administrador, nombre,
+                apellido, email, contrasena, rol);
+
+        System.out.println("Usuario registrado correctamente");
+    }
+
+    // MODIFICAR USUARIO
+
+    private void modificarUsuario(Usuario administrador)
+            throws UsuarioNoEncontradoException,
+                   DatosInvalidosException,
+                   UsuarioDuplicadoException,
+                   PermisoDenegadoException {
+
+        int id = leerEntero("ID del usuario: ");
+
+        Usuario usuario = usuarioServicio.buscarPorId(administrador, id);
+
+        System.out.println(usuario);
+
+        String nombre = leerTexto("Nuevo nombre: ");
+        String apellido = leerTexto("Nuevo apellido: ");
+        String email = leerTexto("Nuevo email: ");
+
+        String contrasena = leerTexto(
+                "Nueva contraseña (Enter para mantener la actual): ");
+
+        if (contrasena.isEmpty()) {
+            contrasena = null;
+        }
+
+        Rol rol = seleccionarRol();
+
+        usuarioServicio.modificar(administrador, id,
+                nombre, apellido, email, contrasena, rol);
+
+        System.out.println("Usuario modificado correctamente");
+    }
+
+    // ELIMINAR USUARIO
+
+    private void eliminarUsuario(Usuario administrador)
+            throws UsuarioNoEncontradoException,
+                   PermisoDenegadoException {
+
+        int id = leerEntero("ID del usuario: ");
+
+        String confirmacion = leerTexto(
+                "Confirma la eliminacion? (S/N): ");
+
+        if (confirmacion.equalsIgnoreCase("S")) {
+
+            usuarioServicio.eliminar(administrador, id);
+
+            System.out.println("Usuario eliminado correctamente");
+
+        } else {
+
+            System.out.println("Operacion cancelada");
+        }
+    }
+
+    // BUSCAR USUARIO
+
+    private void buscarUsuario(Usuario administrador)
+            throws UsuarioNoEncontradoException,
+                   PermisoDenegadoException {
+
+        int id = leerEntero("ID del usuario: ");
+
+        Usuario usuario = usuarioServicio.buscarPorId(administrador, id);
+
+        System.out.println(usuario);
+    }
+
+    // LISTAR USUARIOS
+
+    private void listarUsuarios(Usuario administrador)
+            throws PermisoDenegadoException {
+
+        System.out.println("\n=== LISTADO DE USUARIOS ===");
+
+        for (Usuario usuario : usuarioServicio.listar(administrador)) {
+            System.out.println(usuario);
+        }
+    }
+
+    // ACTIVAR USUARIO
+
+    private void activarUsuario(Usuario administrador)
+            throws UsuarioNoEncontradoException,
+                   PermisoDenegadoException {
+
+        int id = leerEntero("ID del usuario: ");
+
+        usuarioServicio.activar(administrador, id);
+
+        System.out.println("Usuario activado correctamente");
+    }
+
+    // DESACTIVAR USUARIO
+
+    private void desactivarUsuario(Usuario administrador)
+            throws UsuarioNoEncontradoException,
+                   PermisoDenegadoException {
+
+        int id = leerEntero("ID del usuario: ");
+
+        usuarioServicio.desactivar(administrador, id);
+
+        System.out.println("Usuario desactivado correctamente");
+    }
+
+    // SELECCIONAR ROL
+
+    private Rol seleccionarRol() throws DatosInvalidosException {
+
+        System.out.println("\n=== SELECCIONAR ROL ===");
+        System.out.println("1. Cliente");
+        System.out.println("2. Administrador");
+        System.out.println("3. Operador de ventas");
+        System.out.println("4. Responsable de logistica");
+
+        int opcion = leerEntero("Seleccione un rol: ");
+
+        switch (opcion) {
+
+            case 1:
+                return Rol.CLIENTE;
+
+            case 2:
+                return Rol.ADMINISTRADOR;
+
+            case 3:
+                return Rol.OPERADOR_VENTAS;
+
+            case 4:
+                return Rol.RESPONSABLE_LOGISTICA;
+
+            default:
+                throw new DatosInvalidosException("Rol invalido");
+        }
+    }
+
+    // LEER TEXTO
+
+    private String leerTexto(String mensaje) {
+
+        System.out.print(mensaje);
+
+        return scanner.nextLine();
+    }
+
+    // LEER NUMEROS
+
+    private int leerEntero(String mensaje) {
+
+        while (true) {
+
+            try {
+
+                System.out.print(mensaje);
+
+                return Integer.parseInt(scanner.nextLine().trim());
+
+            } catch (NumberFormatException e) {
+
+                System.out.println("Debe ingresar un numero valido");
+            }
+        }
+    }
+}
