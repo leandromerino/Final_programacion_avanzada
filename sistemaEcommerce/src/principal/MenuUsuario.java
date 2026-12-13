@@ -14,10 +14,15 @@ public class MenuUsuario {
 
     private final Scanner scanner;
     private final UsuarioServicio usuarioServicio;
+    private final MenuCategoria menuCategoria;
 
-    public MenuUsuario(Scanner scanner, UsuarioServicio usuarioServicio) {
+    public MenuUsuario(Scanner scanner,
+                       UsuarioServicio usuarioServicio,
+                       MenuCategoria menuCategoria) {
+
         this.scanner = scanner;
         this.usuarioServicio = usuarioServicio;
+        this.menuCategoria = menuCategoria;
     }
 
     // CREAR ADMINISTRADOR INICIAL
@@ -41,6 +46,7 @@ public class MenuUsuario {
                         nombre, apellido, email, contrasena);
 
                 System.out.println("Administrador creado correctamente");
+
                 creado = true;
 
             } catch (DatosInvalidosException |
@@ -102,11 +108,12 @@ public class MenuUsuario {
 
             if (usuario.getRol() == Rol.ADMINISTRADOR) {
 
-                gestionarUsuarios(usuario);
+                menuAdministrador(usuario);
 
             } else {
 
-                System.out.println("Menu del rol pendiente de desarrollo");
+                System.out.println(
+                        "Menu del rol pendiente de desarrollo");
             }
 
         } catch (DatosInvalidosException |
@@ -114,6 +121,42 @@ public class MenuUsuario {
 
             System.out.println("Error: " + e.getMessage());
         }
+    }
+
+    // MENU DEL ADMINISTRADOR
+
+    private void menuAdministrador(Usuario administrador) {
+
+        int opcion;
+
+        do {
+
+            System.out.println("\n=== MENU ADMINISTRADOR ===");
+            System.out.println("1. Gestion de usuarios");
+            System.out.println("4. Gestion de categorias");
+            System.out.println("0. Cerrar sesion");
+
+            opcion = leerEntero("Seleccione una opcion: ");
+
+            switch (opcion) {
+
+                case 1:
+                    gestionarUsuarios(administrador);
+                    break;
+
+                case 4:
+                    menuCategoria.iniciar(administrador);
+                    break;
+
+                case 0:
+                    System.out.println("Sesion cerrada");
+                    break;
+
+                default:
+                    System.out.println("Opcion invalida");
+            }
+
+        } while (opcion != 0);
     }
 
     // MENU DE GESTION DE USUARIOS
@@ -132,7 +175,7 @@ public class MenuUsuario {
             System.out.println("5. Listar usuarios");
             System.out.println("6. Activar usuario");
             System.out.println("7. Desactivar usuario");
-            System.out.println("0. Cerrar sesion");
+            System.out.println("0. Volver");
 
             opcion = leerEntero("Seleccione una opcion: ");
 
@@ -169,7 +212,6 @@ public class MenuUsuario {
                         break;
 
                     case 0:
-                        System.out.println("Sesion cerrada");
                         break;
 
                     default:
@@ -202,8 +244,9 @@ public class MenuUsuario {
 
         Rol rol = seleccionarRol();
 
-        usuarioServicio.registrar(administrador, nombre,
-                apellido, email, contrasena, rol);
+        usuarioServicio.registrar(
+                administrador, nombre, apellido,
+                email, contrasena, rol);
 
         System.out.println("Usuario registrado correctamente");
     }
@@ -218,7 +261,8 @@ public class MenuUsuario {
 
         int id = leerEntero("ID del usuario: ");
 
-        Usuario usuario = usuarioServicio.buscarPorId(administrador, id);
+        Usuario usuario = usuarioServicio.buscarPorId(
+                administrador, id);
 
         System.out.println(usuario);
 
@@ -235,8 +279,9 @@ public class MenuUsuario {
 
         Rol rol = seleccionarRol();
 
-        usuarioServicio.modificar(administrador, id,
-                nombre, apellido, email, contrasena, rol);
+        usuarioServicio.modificar(
+                administrador, id, nombre, apellido,
+                email, contrasena, rol);
 
         System.out.println("Usuario modificado correctamente");
     }
@@ -272,7 +317,8 @@ public class MenuUsuario {
 
         int id = leerEntero("ID del usuario: ");
 
-        Usuario usuario = usuarioServicio.buscarPorId(administrador, id);
+        Usuario usuario = usuarioServicio.buscarPorId(
+                administrador, id);
 
         System.out.println(usuario);
     }
@@ -285,6 +331,7 @@ public class MenuUsuario {
         System.out.println("\n=== LISTADO DE USUARIOS ===");
 
         for (Usuario usuario : usuarioServicio.listar(administrador)) {
+
             System.out.println(usuario);
         }
     }
