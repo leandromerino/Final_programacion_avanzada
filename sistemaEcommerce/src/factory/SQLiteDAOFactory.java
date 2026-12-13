@@ -1,20 +1,7 @@
 package factory;
 
-import dao.UsuarioDAO;
-import dao.CategoriaDAO;
-import dao.ProductoDAO;
-import dao.InventarioDAO;
-import dao.CarritoDAO;
-import dao.OrdenDAO;
-import dao.PagoDAO;
-
-import dao.impl.UsuarioDAOImpl;
-import dao.impl.CategoriaDAOImpl;
-import dao.impl.ProductoDAOImpl;
-import dao.impl.InventarioDAOImpl;
-import dao.impl.CarritoDAOImpl;
-import dao.impl.OrdenDAOImpl;
-import dao.impl.PagoDAOImpl;
+import dao.*;
+import dao.impl.*;
 
 public class SQLiteDAOFactory extends DAOFactory {
 
@@ -58,5 +45,29 @@ public class SQLiteDAOFactory extends DAOFactory {
     public PagoDAO crearPagoDAO() {
 
         return new PagoDAOImpl();
+    }
+
+    @Override
+    public EnvioDAO crearEnvioDAO() {
+
+        return new EnvioDAOImpl();
+    }
+
+    @Override
+    public SeguimientoDAO crearSeguimientoDAO() {
+
+        return new SeguimientoDAOImpl();
+    }
+
+    @Override
+    public PostCompraDAO crearPostCompraDAO() {
+
+        return new PostCompraDAOImpl();
+    }
+
+    @Override
+    public ReporteDAO crearReporteDAO() {
+
+        return new ReporteDAOImpl();
     }
 }

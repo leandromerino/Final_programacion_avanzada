@@ -1,12 +1,6 @@
 package factory;
 
-import dao.UsuarioDAO;
-import dao.CategoriaDAO;
-import dao.ProductoDAO;
-import dao.InventarioDAO;
-import dao.CarritoDAO;
-import dao.OrdenDAO;
-import dao.PagoDAO;
+import dao.*;
 
 public abstract class DAOFactory {
 
@@ -23,4 +17,12 @@ public abstract class DAOFactory {
     public abstract OrdenDAO crearOrdenDAO();
 
     public abstract PagoDAO crearPagoDAO();
+
+    public abstract EnvioDAO crearEnvioDAO();
+
+    public abstract SeguimientoDAO crearSeguimientoDAO();
+
+    public abstract PostCompraDAO crearPostCompraDAO();
+
+    public abstract ReporteDAO crearReporteDAO();
 }

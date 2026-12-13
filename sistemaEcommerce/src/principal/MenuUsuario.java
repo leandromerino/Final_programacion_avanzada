@@ -6,37 +6,54 @@ import clases.Usuario;
 import enums.Rol;
 
 import servicios.UsuarioServicio;
-
-import excepciones.DatosInvalidosException;
-import excepciones.PermisoDenegadoException;
-import excepciones.UsuarioDuplicadoException;
-import excepciones.UsuarioNoEncontradoException;
+import excepciones.*;
 
 public class MenuUsuario {
 
-    private final Scanner scanner;
+    private final EntradaConsola entrada;
+
     private final UsuarioServicio usuarioServicio;
+
+    private final MenuRol menuRol;
     private final MenuCategoria menuCategoria;
     private final MenuProducto menuProducto;
     private final MenuInventario menuInventario;
     private final MenuCarrito menuCarrito;
     private final MenuOrden menuOrden;
+    private final MenuPago menuPago;
+    private final MenuEnvio menuEnvio;
+    private final MenuSeguimiento menuSeguimiento;
+    private final MenuPostCompra menuPostCompra;
+    private final MenuReporte menuReporte;
 
-    public MenuUsuario(Scanner scanner,
-                       UsuarioServicio usuarioServicio,
-                       MenuCategoria menuCategoria,
-                       MenuProducto menuProducto,
-                       MenuInventario menuInventario,
-                       MenuCarrito menuCarrito,
-                       MenuOrden menuOrden) {
+    public MenuUsuario(
+            Scanner scanner,
+            UsuarioServicio usuarioServicio,
+            MenuCategoria menuCategoria,
+            MenuProducto menuProducto,
+            MenuInventario menuInventario,
+            MenuCarrito menuCarrito,
+            MenuOrden menuOrden,
+            MenuPago menuPago,
+            MenuEnvio menuEnvio,
+            MenuSeguimiento menuSeguimiento,
+            MenuPostCompra menuPostCompra,
+            MenuReporte menuReporte) {
 
-        this.scanner = scanner;
+        this.entrada = new EntradaConsola(scanner);
+
         this.usuarioServicio = usuarioServicio;
+        this.menuRol = new MenuRol(scanner, usuarioServicio);
         this.menuCategoria = menuCategoria;
         this.menuProducto = menuProducto;
         this.menuInventario = menuInventario;
         this.menuCarrito = menuCarrito;
         this.menuOrden = menuOrden;
+        this.menuPago = menuPago;
+        this.menuEnvio = menuEnvio;
+        this.menuSeguimiento = menuSeguimiento;
+        this.menuPostCompra = menuPostCompra;
+        this.menuReporte = menuReporte;
     }
 
     // CREAR ADMINISTRADOR INICIAL
@@ -48,14 +65,14 @@ public class MenuUsuario {
         while (!creado) {
 
             System.out.println(
-                    "\n=== CREAR ADMINISTRADOR INICIAL ===");
+                    "\n=== ADMINISTRADOR INICIAL ===");
 
             try {
 
-                String nombre = leerTexto("Nombre: ");
-                String apellido = leerTexto("Apellido: ");
-                String email = leerTexto("Email: ");
-                String contrasena = leerTexto("Contraseña: ");
+                String nombre = entrada.texto("Nombre: ");
+                String apellido = entrada.texto("Apellido: ");
+                String email = entrada.texto("Email: ");
+                String contrasena = entrada.clave("Contrasena: ");
 
                 usuarioServicio.crearAdministradorInicial(
                         nombre, apellido, email, contrasena);
@@ -84,9 +101,10 @@ public class MenuUsuario {
 
             System.out.println("\n=== SISTEMA E-COMMERCE ===");
             System.out.println("1. Iniciar sesion");
-            System.out.println("0. Salir");
+            System.out.println("13. Salir (tambien 0)");
 
-            opcion = leerEntero("Seleccione una opcion: ");
+            opcion = entrada.entero(
+                    "Seleccione una opcion: ");
 
             switch (opcion) {
 
@@ -95,6 +113,7 @@ public class MenuUsuario {
                     break;
 
                 case 0:
+                case 13:
                     System.out.println("Hasta luego");
                     break;
 
@@ -102,7 +121,7 @@ public class MenuUsuario {
                     System.out.println("Opcion invalida");
             }
 
-        } while (opcion != 0);
+        } while (opcion != 0 && opcion != 13);
     }
 
     // INICIAR SESION
@@ -113,8 +132,10 @@ public class MenuUsuario {
 
             System.out.println("\n=== INICIO DE SESION ===");
 
-            String email = leerTexto("Email: ");
-            String contrasena = leerTexto("Contraseña: ");
+            String email = entrada.texto("Email: ");
+
+            String contrasena = entrada.clave(
+                    "Contrasena: ");
 
             Usuario usuario = usuarioServicio.iniciarSesion(
                     email, contrasena);
@@ -139,8 +160,7 @@ public class MenuUsuario {
                     break;
 
                 case RESPONSABLE_LOGISTICA:
-                    System.out.println(
-                            "Menu de logistica pendiente de desarrollo");
+                    menuResponsableLogistica(usuario);
                     break;
             }
 
@@ -152,7 +172,7 @@ public class MenuUsuario {
         }
     }
 
-    // MENU DEL ADMINISTRADOR
+    // MENU ADMINISTRADOR
 
     private void menuAdministrador(Usuario administrador) {
 
@@ -162,17 +182,24 @@ public class MenuUsuario {
 
             System.out.println("\n=== MENU ADMINISTRADOR ===");
             System.out.println("1. Gestion de usuarios");
+            System.out.println("2. Gestion de roles");
             System.out.println("3. Gestion de productos");
             System.out.println("4. Gestion de categorias");
             System.out.println("5. Gestion de inventario");
+            System.out.println("12. Reportes");
             System.out.println("0. Cerrar sesion");
 
-            opcion = leerEntero("Seleccione una opcion: ");
+            opcion = entrada.entero(
+                    "Seleccione una opcion: ");
 
             switch (opcion) {
 
                 case 1:
                     gestionarUsuarios(administrador);
+                    break;
+
+                case 2:
+                    menuRol.iniciar(administrador);
                     break;
 
                 case 3:
@@ -187,6 +214,10 @@ public class MenuUsuario {
                     menuInventario.iniciar(administrador);
                     break;
 
+                case 12:
+                    menuReporte.iniciar(administrador);
+                    break;
+
                 case 0:
                     System.out.println("Sesion cerrada");
                     break;
@@ -198,7 +229,7 @@ public class MenuUsuario {
         } while (opcion != 0);
     }
 
-    // MENU DEL CLIENTE
+    // MENU CLIENTE
 
     private void menuCliente(Usuario cliente) {
 
@@ -210,9 +241,14 @@ public class MenuUsuario {
             System.out.println("3. Consultar productos");
             System.out.println("6. Carrito de compras");
             System.out.println("7. Ordenes de compra");
+            System.out.println("8. Consultar pagos");
+            System.out.println("9. Gestion de envios");
+            System.out.println("10. Seguimiento de pedidos");
+            System.out.println("11. Post compra");
             System.out.println("0. Cerrar sesion");
 
-            opcion = leerEntero("Seleccione una opcion: ");
+            opcion = entrada.entero(
+                    "Seleccione una opcion: ");
 
             switch (opcion) {
 
@@ -228,6 +264,22 @@ public class MenuUsuario {
                     menuOrden.iniciarCliente(cliente);
                     break;
 
+                case 8:
+                    menuPago.iniciarCliente(cliente);
+                    break;
+
+                case 9:
+                    menuEnvio.iniciar(cliente);
+                    break;
+
+                case 10:
+                    menuSeguimiento.iniciar(cliente);
+                    break;
+
+                case 11:
+                    menuPostCompra.iniciar(cliente);
+                    break;
+
                 case 0:
                     System.out.println("Sesion cerrada");
                     break;
@@ -239,7 +291,7 @@ public class MenuUsuario {
         } while (opcion != 0);
     }
 
-    // MENU DEL OPERADOR DE VENTAS
+    // MENU OPERADOR DE VENTAS
 
     private void menuOperadorVentas(Usuario operador) {
 
@@ -247,16 +299,39 @@ public class MenuUsuario {
 
         do {
 
-            System.out.println("\n=== MENU OPERADOR DE VENTAS ===");
+            System.out.println(
+                    "\n=== MENU OPERADOR DE VENTAS ===");
+
             System.out.println("7. Gestion de ordenes");
+            System.out.println("8. Procesamiento de pagos");
+            System.out.println("9. Preparacion de pedidos");
+            System.out.println("10. Seguimiento de pedidos");
+            System.out.println("11. Reclamos y devoluciones");
             System.out.println("0. Cerrar sesion");
 
-            opcion = leerEntero("Seleccione una opcion: ");
+            opcion = entrada.entero(
+                    "Seleccione una opcion: ");
 
             switch (opcion) {
 
                 case 7:
                     menuOrden.iniciarOperador(operador);
+                    break;
+
+                case 8:
+                    menuPago.iniciarOperador(operador);
+                    break;
+
+                case 9:
+                    menuEnvio.iniciar(operador);
+                    break;
+
+                case 10:
+                    menuSeguimiento.iniciar(operador);
+                    break;
+
+                case 11:
+                    menuPostCompra.iniciar(operador);
                     break;
 
                 case 0:
@@ -270,7 +345,47 @@ public class MenuUsuario {
         } while (opcion != 0);
     }
 
-    // MENU DE GESTION DE USUARIOS
+    // MENU RESPONSABLE DE LOGISTICA
+
+    private void menuResponsableLogistica(
+            Usuario responsable) {
+
+        int opcion;
+
+        do {
+
+            System.out.println(
+                    "\n=== MENU RESPONSABLE DE LOGISTICA ===");
+
+            System.out.println("9. Gestion de envios");
+            System.out.println("10. Seguimiento de pedidos");
+            System.out.println("0. Cerrar sesion");
+
+            opcion = entrada.entero(
+                    "Seleccione una opcion: ");
+
+            switch (opcion) {
+
+                case 9:
+                    menuEnvio.iniciar(responsable);
+                    break;
+
+                case 10:
+                    menuSeguimiento.iniciar(responsable);
+                    break;
+
+                case 0:
+                    System.out.println("Sesion cerrada");
+                    break;
+
+                default:
+                    System.out.println("Opcion invalida");
+            }
+
+        } while (opcion != 0);
+    }
+
+    // GESTION DE USUARIOS
 
     private void gestionarUsuarios(Usuario administrador) {
 
@@ -288,7 +403,8 @@ public class MenuUsuario {
             System.out.println("7. Desactivar usuario");
             System.out.println("0. Volver");
 
-            opcion = leerEntero("Seleccione una opcion: ");
+            opcion = entrada.entero(
+                    "Seleccione una opcion: ");
 
             try {
 
@@ -348,16 +464,20 @@ public class MenuUsuario {
                    UsuarioDuplicadoException,
                    PermisoDenegadoException {
 
-        String nombre = leerTexto("Nombre: ");
-        String apellido = leerTexto("Apellido: ");
-        String email = leerTexto("Email: ");
-        String contrasena = leerTexto("Contraseña: ");
+        String nombre = entrada.texto("Nombre: ");
+        String apellido = entrada.texto("Apellido: ");
+        String email = entrada.texto("Email: ");
+        String contrasena = entrada.clave("Contrasena: ");
 
         Rol rol = seleccionarRol();
 
         usuarioServicio.registrar(
-                administrador, nombre, apellido,
-                email, contrasena, rol);
+                administrador,
+                nombre,
+                apellido,
+                email,
+                contrasena,
+                rol);
 
         System.out.println(
                 "Usuario registrado correctamente");
@@ -371,19 +491,19 @@ public class MenuUsuario {
                    UsuarioDuplicadoException,
                    PermisoDenegadoException {
 
-        int id = leerEntero("ID del usuario: ");
+        int id = entrada.entero("ID del usuario: ");
 
         Usuario usuario = usuarioServicio.buscarPorId(
                 administrador, id);
 
         System.out.println(usuario);
 
-        String nombre = leerTexto("Nuevo nombre: ");
-        String apellido = leerTexto("Nuevo apellido: ");
-        String email = leerTexto("Nuevo email: ");
+        String nombre = entrada.texto("Nuevo nombre: ");
+        String apellido = entrada.texto("Nuevo apellido: ");
+        String email = entrada.texto("Nuevo email: ");
 
-        String contrasena = leerTexto(
-                "Nueva contraseña (Enter para mantener la actual): ");
+        String contrasena = entrada.clave(
+                "Nueva contrasena (Enter para conservar): ");
 
         if (contrasena.isEmpty()) {
 
@@ -393,8 +513,13 @@ public class MenuUsuario {
         Rol rol = seleccionarRol();
 
         usuarioServicio.modificar(
-                administrador, id, nombre, apellido,
-                email, contrasena, rol);
+                administrador,
+                id,
+                nombre,
+                apellido,
+                email,
+                contrasena,
+                rol);
 
         System.out.println(
                 "Usuario modificado correctamente");
@@ -406,12 +531,10 @@ public class MenuUsuario {
             throws UsuarioNoEncontradoException,
                    PermisoDenegadoException {
 
-        int id = leerEntero("ID del usuario: ");
+        int id = entrada.entero("ID del usuario: ");
 
-        String confirmacion = leerTexto(
-                "Confirma la eliminacion? (S/N): ");
-
-        if (confirmacion.equalsIgnoreCase("S")) {
+        if (entrada.confirmar(
+                "Confirma la eliminacion? (S/N): ")) {
 
             usuarioServicio.eliminar(administrador, id);
 
@@ -430,12 +553,10 @@ public class MenuUsuario {
             throws UsuarioNoEncontradoException,
                    PermisoDenegadoException {
 
-        int id = leerEntero("ID del usuario: ");
+        int id = entrada.entero("ID del usuario: ");
 
-        Usuario usuario = usuarioServicio.buscarPorId(
-                administrador, id);
-
-        System.out.println(usuario);
+        System.out.println(
+                usuarioServicio.buscarPorId(administrador, id));
     }
 
     // LISTAR USUARIOS
@@ -445,11 +566,8 @@ public class MenuUsuario {
 
         System.out.println("\n=== LISTADO DE USUARIOS ===");
 
-        for (Usuario usuario :
-                usuarioServicio.listar(administrador)) {
-
-            System.out.println(usuario);
-        }
+        entrada.mostrar(
+                usuarioServicio.listar(administrador));
     }
 
     // ACTIVAR USUARIO
@@ -458,7 +576,7 @@ public class MenuUsuario {
             throws UsuarioNoEncontradoException,
                    PermisoDenegadoException {
 
-        int id = leerEntero("ID del usuario: ");
+        int id = entrada.entero("ID del usuario: ");
 
         usuarioServicio.activar(administrador, id);
 
@@ -472,7 +590,7 @@ public class MenuUsuario {
             throws UsuarioNoEncontradoException,
                    PermisoDenegadoException {
 
-        int id = leerEntero("ID del usuario: ");
+        int id = entrada.entero("ID del usuario: ");
 
         usuarioServicio.desactivar(administrador, id);
 
@@ -482,63 +600,11 @@ public class MenuUsuario {
 
     // SELECCIONAR ROL
 
-    private Rol seleccionarRol() throws DatosInvalidosException {
+    private Rol seleccionarRol()
+            throws DatosInvalidosException {
 
         System.out.println("\n=== SELECCIONAR ROL ===");
-        System.out.println("1. Cliente");
-        System.out.println("2. Administrador");
-        System.out.println("3. Operador de ventas");
-        System.out.println("4. Responsable de logistica");
 
-        int opcion = leerEntero("Seleccione un rol: ");
-
-        switch (opcion) {
-
-            case 1:
-                return Rol.CLIENTE;
-
-            case 2:
-                return Rol.ADMINISTRADOR;
-
-            case 3:
-                return Rol.OPERADOR_VENTAS;
-
-            case 4:
-                return Rol.RESPONSABLE_LOGISTICA;
-
-            default:
-                throw new DatosInvalidosException(
-                        "Rol invalido");
-        }
-    }
-
-    // LEER TEXTO
-
-    private String leerTexto(String mensaje) {
-
-        System.out.print(mensaje);
-
-        return scanner.nextLine();
-    }
-
-    // LEER NUMEROS
-
-    private int leerEntero(String mensaje) {
-
-        while (true) {
-
-            try {
-
-                System.out.print(mensaje);
-
-                return Integer.parseInt(
-                        scanner.nextLine().trim());
-
-            } catch (NumberFormatException e) {
-
-                System.out.println(
-                        "Debe ingresar un numero valido");
-            }
-        }
+        return entrada.elegir(Rol.values());
     }
 }

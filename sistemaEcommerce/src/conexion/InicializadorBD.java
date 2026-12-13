@@ -173,7 +173,7 @@ public class InicializadorBD {
                 )
                 """;
 
-        // TABLA DETALLE DE ORDENES
+        // TABLA ITEMS DE ORDEN
 
         String sqlItemsOrden = """
                 CREATE TABLE IF NOT EXISTS items_orden (
@@ -241,6 +241,100 @@ public class InicializadorBD {
                 )
                 """;
 
+        // TABLA ENVIOS
+
+        String sqlEnvios = """
+                CREATE TABLE IF NOT EXISTS envios (
+                    codigo_seguimiento TEXT PRIMARY KEY
+                        COLLATE NOCASE NOT NULL,
+
+                    numero_orden TEXT NOT NULL COLLATE NOCASE UNIQUE,
+                    direccion TEXT NOT NULL,
+                    provincia TEXT NOT NULL,
+                    ciudad TEXT NOT NULL,
+                    codigo_postal TEXT NOT NULL,
+                    pais TEXT NOT NULL,
+                    tipo TEXT NOT NULL,
+                    estado TEXT NOT NULL,
+                    costo_centavos INTEGER NOT NULL,
+                    fecha_creacion TEXT NOT NULL,
+                    fecha_estimada TEXT NOT NULL,
+
+                    FOREIGN KEY (numero_orden)
+                        REFERENCES ordenes(numero),
+
+                    CHECK (costo_centavos >= 0),
+
+                    CHECK (tipo IN (
+                        'RETIRO_SUCURSAL',
+                        'ESTANDAR',
+                        'EXPRESS',
+                        'INTERNACIONAL'
+                    )),
+
+                    CHECK (estado IN (
+                        'PENDIENTE',
+                        'PREPARACION',
+                        'DESPACHADO',
+                        'EN_TRANSITO',
+                        'ENTREGADO',
+                        'DEMORADO',
+                        'CANCELADO'
+                    )),
+
+                    CHECK (tipo <> 'RETIRO_SUCURSAL'
+                           OR costo_centavos = 0),
+
+                    CHECK (fecha_estimada >=
+                           substr(fecha_creacion, 1, 10))
+                )
+                """;
+
+        // TABLA HISTORIAL DE ESTADOS
+
+        String sqlHistorialEstados = """
+                CREATE TABLE IF NOT EXISTS historial_estados (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    numero_orden TEXT NOT NULL COLLATE NOCASE,
+                    origen TEXT NOT NULL,
+                    estado TEXT NOT NULL,
+                    fecha TEXT NOT NULL,
+
+                    FOREIGN KEY (numero_orden)
+                        REFERENCES ordenes(numero),
+
+                    CHECK (
+                        (
+                            origen = 'ORDEN'
+                            AND estado IN (
+                                'CREADA',
+                                'PENDIENTE_PAGO',
+                                'PAGADA',
+                                'PREPARACION',
+                                'DESPACHADA',
+                                'EN_TRANSITO',
+                                'ENTREGADA',
+                                'CANCELADA',
+                                'DEVUELTA'
+                            )
+                        )
+                        OR
+                        (
+                            origen = 'ENVIO'
+                            AND estado IN (
+                                'PENDIENTE',
+                                'PREPARACION',
+                                'DESPACHADO',
+                                'EN_TRANSITO',
+                                'ENTREGADO',
+                                'DEMORADO',
+                                'CANCELADO'
+                            )
+                        )
+                    )
+                )
+                """;
+
         // INDICES
 
         String sqlIndiceProductos = """
@@ -276,6 +370,16 @@ public class InicializadorBD {
         String sqlIndicePagosTipo = """
                 CREATE INDEX IF NOT EXISTS idx_pagos_tipo
                 ON pagos(tipo)
+                """;
+
+        String sqlIndiceEnviosEstado = """
+                CREATE INDEX IF NOT EXISTS idx_envios_estado
+                ON envios(estado)
+                """;
+
+        String sqlIndiceHistorialOrden = """
+                CREATE INDEX IF NOT EXISTS idx_historial_orden
+                ON historial_estados(numero_orden, id)
                 """;
 
         // TRIGGER STOCK INICIAL
@@ -384,6 +488,165 @@ public class InicializadorBD {
                 END
                 """;
 
+        // TRIGGER CANCELACION DE ENVIO PENDIENTE
+
+        String sqlTriggerCancelarEnvio = """
+                CREATE TRIGGER IF NOT EXISTS trg_cancelar_envio
+                AFTER UPDATE OF estado ON ordenes
+                WHEN NEW.estado = 'CANCELADA'
+                 AND OLD.estado <> 'CANCELADA'
+                BEGIN
+
+                    UPDATE envios
+                    SET estado = 'CANCELADO'
+                    WHERE numero_orden = NEW.numero
+                      AND estado = 'PENDIENTE';
+
+                END
+                """;
+
+        // TRIGGER HISTORIAL DE NUEVAS ORDENES
+
+        String sqlTriggerHistorialOrdenInicial = """
+                CREATE TRIGGER IF NOT EXISTS trg_historial_orden_inicial
+                AFTER INSERT ON ordenes
+                BEGIN
+
+                    INSERT INTO historial_estados (
+                        numero_orden,
+                        origen,
+                        estado,
+                        fecha
+                    )
+                    VALUES (
+                        NEW.numero,
+                        'ORDEN',
+                        NEW.estado,
+                        NEW.fecha
+                    );
+
+                END
+                """;
+
+        // TRIGGER CAMBIO DE ESTADO DE ORDEN
+
+        String sqlTriggerHistorialOrden = """
+                CREATE TRIGGER IF NOT EXISTS trg_historial_orden
+                AFTER UPDATE OF estado ON ordenes
+                WHEN OLD.estado <> NEW.estado
+                BEGIN
+
+                    INSERT INTO historial_estados (
+                        numero_orden,
+                        origen,
+                        estado,
+                        fecha
+                    )
+                    VALUES (
+                        NEW.numero,
+                        'ORDEN',
+                        NEW.estado,
+                        strftime('%Y-%m-%dT%H:%M:%S',
+                                 'now', 'localtime')
+                    );
+
+                END
+                """;
+
+        // TRIGGER HISTORIAL DE NUEVOS ENVIOS
+
+        String sqlTriggerHistorialEnvioInicial = """
+                CREATE TRIGGER IF NOT EXISTS trg_historial_envio_inicial
+                AFTER INSERT ON envios
+                BEGIN
+
+                    INSERT INTO historial_estados (
+                        numero_orden,
+                        origen,
+                        estado,
+                        fecha
+                    )
+                    VALUES (
+                        NEW.numero_orden,
+                        'ENVIO',
+                        NEW.estado,
+                        NEW.fecha_creacion
+                    );
+
+                END
+                """;
+
+        // TRIGGER CAMBIO DE ESTADO DE ENVIO
+
+        String sqlTriggerHistorialEnvio = """
+                CREATE TRIGGER IF NOT EXISTS trg_historial_envio
+                AFTER UPDATE OF estado ON envios
+                WHEN OLD.estado <> NEW.estado
+                BEGIN
+
+                    INSERT INTO historial_estados (
+                        numero_orden,
+                        origen,
+                        estado,
+                        fecha
+                    )
+                    VALUES (
+                        NEW.numero_orden,
+                        'ENVIO',
+                        NEW.estado,
+                        strftime('%Y-%m-%dT%H:%M:%S',
+                                 'now', 'localtime')
+                    );
+
+                END
+                """;
+
+        // INCORPORAR ORDENES EXISTENTES AL HISTORIAL
+
+        String sqlHistorialOrdenesExistentes = """
+                INSERT INTO historial_estados (
+                    numero_orden,
+                    origen,
+                    estado,
+                    fecha
+                )
+                SELECT o.numero,
+                       'ORDEN',
+                       o.estado,
+                       strftime('%Y-%m-%dT%H:%M:%S',
+                                'now', 'localtime')
+                FROM ordenes o
+                WHERE NOT EXISTS (
+                    SELECT 1
+                    FROM historial_estados h
+                    WHERE h.numero_orden = o.numero
+                      AND h.origen = 'ORDEN'
+                )
+                """;
+
+        // INCORPORAR ENVIOS EXISTENTES AL HISTORIAL
+
+        String sqlHistorialEnviosExistentes = """
+                INSERT INTO historial_estados (
+                    numero_orden,
+                    origen,
+                    estado,
+                    fecha
+                )
+                SELECT e.numero_orden,
+                       'ENVIO',
+                       e.estado,
+                       strftime('%Y-%m-%dT%H:%M:%S',
+                                'now', 'localtime')
+                FROM envios e
+                WHERE NOT EXISTS (
+                    SELECT 1
+                    FROM historial_estados h
+                    WHERE h.numero_orden = e.numero_orden
+                      AND h.origen = 'ENVIO'
+                )
+                """;
+
         // EJECUCION DE SENTENCIAS SQL
 
         try (Connection conexion = ConexionBD.conectar();
@@ -404,6 +667,8 @@ public class InicializadorBD {
                 stmt.executeUpdate(sqlOrdenes);
                 stmt.executeUpdate(sqlItemsOrden);
                 stmt.executeUpdate(sqlPagos);
+                stmt.executeUpdate(sqlEnvios);
+                stmt.executeUpdate(sqlHistorialEstados);
 
                 // CREACION DE INDICES
 
@@ -414,6 +679,8 @@ public class InicializadorBD {
                 stmt.executeUpdate(sqlIndiceItemsOrdenProducto);
                 stmt.executeUpdate(sqlIndicePagosEstado);
                 stmt.executeUpdate(sqlIndicePagosTipo);
+                stmt.executeUpdate(sqlIndiceEnviosEstado);
+                stmt.executeUpdate(sqlIndiceHistorialOrden);
 
                 // INVENTARIO
 
@@ -429,6 +696,20 @@ public class InicializadorBD {
                 // PAGOS
 
                 stmt.executeUpdate(sqlTriggerCancelarPago);
+
+                // ENVIOS
+
+                stmt.executeUpdate(sqlTriggerCancelarEnvio);
+
+                // HISTORIAL DE ESTADOS
+
+                stmt.executeUpdate(sqlTriggerHistorialOrdenInicial);
+                stmt.executeUpdate(sqlTriggerHistorialOrden);
+                stmt.executeUpdate(sqlTriggerHistorialEnvioInicial);
+                stmt.executeUpdate(sqlTriggerHistorialEnvio);
+
+                stmt.executeUpdate(sqlHistorialOrdenesExistentes);
+                stmt.executeUpdate(sqlHistorialEnviosExistentes);
 
                 conexion.commit();
 
