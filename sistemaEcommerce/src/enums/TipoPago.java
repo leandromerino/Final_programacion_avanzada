@@ -1,0 +1,10 @@
+package enums;
+
+public enum TipoPago {
+
+    TARJETA_CREDITO,
+    TARJETA_DEBITO,
+    TRANSFERENCIA_BANCARIA,
+    BILLETERA_VIRTUAL,
+    CONTRA_ENTREGA
+}
