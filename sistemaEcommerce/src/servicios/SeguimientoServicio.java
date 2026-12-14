@@ -31,7 +31,7 @@ public class SeguimientoServicio {
         this.usuarioDAO = usuarioDAO;
     }
 
-    // INFORMACION COMPLETA DEL SEGUIMIENTO
+    // DETALLE COMPLETO DEL SEGUIMIENTO
 
     public record DetalleSeguimiento(
             OrdenCompra orden,
@@ -54,6 +54,76 @@ public class SeguimientoServicio {
         }
     }
 
+    // LISTAR ORDENES DISPONIBLES
+
+    public List<OrdenCompra> listarOrdenes(Usuario usuario)
+            throws PermisoDenegadoException {
+
+        Usuario actual = validarUsuario(usuario);
+
+        validarPermisoConsulta(actual);
+
+        if (actual.getRol() == Rol.CLIENTE) {
+
+            return ordenDAO.listarPorCliente(actual.getId());
+        }
+
+        return ordenDAO.obtenerTodos();
+    }
+
+    // LISTAR ENVIOS DISPONIBLES
+
+    public List<Envio> listarEnvios(Usuario usuario)
+            throws PermisoDenegadoException {
+
+        Usuario actual = validarUsuario(usuario);
+
+        validarPermisoConsulta(actual);
+
+        if (actual.getRol() == Rol.CLIENTE) {
+
+            return envioDAO.listarPorCliente(actual.getId());
+        }
+
+        return envioDAO.obtenerTodos();
+    }
+
+    // LISTAR ENTREGAS DIGITALES PENDIENTES
+
+    public List<OrdenCompra> listarEntregasDigitales(
+            Usuario usuario)
+            throws PermisoDenegadoException {
+
+        Usuario actual = validarUsuario(usuario);
+
+        if (actual.getRol() != Rol.OPERADOR_VENTAS) {
+
+            throw new PermisoDenegadoException(
+                    "Solo ventas puede confirmar entregas digitales.");
+        }
+
+        return ordenDAO.obtenerTodos()
+                .stream()
+                .filter(orden -> !orden.getItems().isEmpty())
+                .filter(orden -> !orden.requiereEnvio())
+                .filter(orden ->
+                        orden.getEstado() == EstadoOrden.PAGADA)
+                .filter(orden ->
+                        envioDAO.buscarPorOrden(
+                                orden.getNumero()) == null)
+                .filter(orden -> {
+
+                    Pago pago = pagoDAO.buscarPorOrden(
+                            orden.getNumero());
+
+                    return pago != null &&
+                           pago.estaAprobado() &&
+                           pago.getMonto().compareTo(
+                                   orden.calcularTotal()) == 0;
+                })
+                .toList();
+    }
+
     // CONSULTAR POR NUMERO DE ORDEN
 
     public DetalleSeguimiento consultarPorOrden(
@@ -72,7 +142,7 @@ public class SeguimientoServicio {
                 orden.getClienteId() != actual.getId()) {
 
             throw new PermisoDenegadoException(
-                    "La orden pertenece a otro cliente");
+                    "La orden pertenece a otro cliente.");
         }
 
         Envio envio = envioDAO.buscarPorOrden(
@@ -106,7 +176,7 @@ public class SeguimientoServicio {
                 codigoSeguimiento.isBlank()) {
 
             throw new DatosInvalidosException(
-                    "El codigo de seguimiento es obligatorio");
+                    "El codigo de seguimiento es obligatorio.");
         }
 
         Envio envio = envioDAO.buscarPorCodigo(
@@ -115,7 +185,7 @@ public class SeguimientoServicio {
         if (envio == null) {
 
             throw new EnvioNoEncontradoException(
-                    "No se encontro el envio");
+                    "No se encontro el envio ingresado.");
         }
 
         return consultarPorOrden(
@@ -135,21 +205,50 @@ public class SeguimientoServicio {
         if (actual.getRol() != Rol.OPERADOR_VENTAS) {
 
             throw new PermisoDenegadoException(
-                    "Solo ventas puede confirmar entregas digitales");
+                    "Solo ventas puede confirmar entregas digitales.");
         }
 
         OrdenCompra orden = obtenerOrden(numeroOrden);
 
-        if (orden.requiereEnvio()) {
+        if (orden.getItems().isEmpty()) {
 
             throw new DatosInvalidosException(
-                    "La orden requiere una entrega fisica");
+                    "La orden no contiene productos.");
+        }
+
+        if (orden.requiereEnvio() ||
+                envioDAO.buscarPorOrden(orden.getNumero()) != null) {
+
+            throw new DatosInvalidosException(
+                    "La orden requiere una gestion de entrega fisica.");
+        }
+
+        if (orden.getEstado() == EstadoOrden.ENTREGADA) {
+
+            throw new DatosInvalidosException(
+                    "La entrega digital ya fue confirmada.");
         }
 
         if (orden.getEstado() != EstadoOrden.PAGADA) {
 
             throw new DatosInvalidosException(
-                    "La orden debe estar pagada");
+                    "La orden debe encontrarse en estado PAGADA.");
+        }
+
+        Pago pago = pagoDAO.buscarPorOrden(
+                orden.getNumero());
+
+        if (pago == null || !pago.estaAprobado()) {
+
+            throw new DatosInvalidosException(
+                    "La orden no tiene un pago aprobado.");
+        }
+
+        if (pago.getMonto().compareTo(
+                orden.calcularTotal()) != 0) {
+
+            throw new DatosInvalidosException(
+                    "El importe del pago no coincide con la orden.");
         }
 
         seguimientoDAO.confirmarEntregaDigital(
@@ -166,7 +265,7 @@ public class SeguimientoServicio {
                 numeroOrden.isBlank()) {
 
             throw new DatosInvalidosException(
-                    "El numero de orden es obligatorio");
+                    "El numero de orden es obligatorio.");
         }
 
         OrdenCompra orden = ordenDAO.buscarPorNumero(
@@ -175,7 +274,7 @@ public class SeguimientoServicio {
         if (orden == null) {
 
             throw new OrdenNoEncontradaException(
-                    "No se encontro la orden");
+                    "No existe una orden con el numero ingresado.");
         }
 
         return orden;
@@ -194,13 +293,13 @@ public class SeguimientoServicio {
                 actual.getEstado() != EstadoUsuario.ACTIVO) {
 
             throw new PermisoDenegadoException(
-                    "El usuario no se encuentra habilitado");
+                    "El usuario no se encuentra habilitado.");
         }
 
         return actual;
     }
 
-    // VALIDAR PERMISO DE CONSULTA
+    // VALIDAR PERMISOS DE CONSULTA
 
     private void validarPermisoConsulta(Usuario usuario)
             throws PermisoDenegadoException {
@@ -212,7 +311,7 @@ public class SeguimientoServicio {
                 ).contains(usuario.getRol())) {
 
             throw new PermisoDenegadoException(
-                    "No tiene permisos para consultar el seguimiento");
+                    "No tiene permisos para consultar el seguimiento.");
         }
     }
 }

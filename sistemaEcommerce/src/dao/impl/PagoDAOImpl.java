@@ -24,7 +24,7 @@ public class PagoDAOImpl implements PagoDAO {
     // REGISTRAR RESULTADO
 
     @Override
-    public void registrarResultado(Pago pago, int operadorId)
+    public void registrarResultado(Pago pago, int usuarioId)
             throws DatosInvalidosException,
                    OrdenNoEncontradaException,
                    PermisoDenegadoException {
@@ -32,7 +32,7 @@ public class PagoDAOImpl implements PagoDAO {
         if (pago == null) {
 
             throw new DatosInvalidosException(
-                    "El pago es obligatorio");
+                    "El pago es obligatorio.");
         }
 
         validarEstadoPago(pago);
@@ -43,9 +43,10 @@ public class PagoDAOImpl implements PagoDAO {
 
             try {
 
-                validarOperador(conexion, operadorId);
+                Rol rol = validarUsuario(conexion, usuarioId);
 
-                validarOrden(conexion, pago);
+                validarOrden(
+                        conexion, pago, usuarioId, rol);
 
                 guardarPago(conexion, pago);
 
@@ -71,7 +72,8 @@ public class PagoDAOImpl implements PagoDAO {
         } catch (SQLException e) {
 
             throw new IllegalStateException(
-                    "Error al registrar el pago", e);
+                    "No se pudo registrar el pago en la base de datos.",
+                    e);
         }
     }
 
@@ -85,7 +87,7 @@ public class PagoDAOImpl implements PagoDAO {
             if (pago.getEstado() != EstadoPago.PENDIENTE) {
 
                 throw new DatosInvalidosException(
-                        "El pago contra entrega debe quedar pendiente");
+                        "El pago contra entrega debe quedar pendiente.");
             }
 
         } else {
@@ -94,52 +96,60 @@ public class PagoDAOImpl implements PagoDAO {
                     pago.getEstado() != EstadoPago.RECHAZADO) {
 
                 throw new DatosInvalidosException(
-                        "Estado de pago invalido");
+                        "El estado del pago es invalido.");
             }
         }
     }
 
-    // VALIDAR OPERADOR
+    // VALIDAR USUARIO Y ROL
 
-    private void validarOperador(Connection conexion,
-                                 int operadorId)
+    private Rol validarUsuario(Connection conexion,
+                              int usuarioId)
             throws SQLException,
                    PermisoDenegadoException {
 
         String sql = """
-                SELECT id
+                SELECT rol
                 FROM usuarios
                 WHERE id = ?
-                  AND rol = 'OPERADOR_VENTAS'
                   AND estado = 'ACTIVO'
+                  AND rol IN ('CLIENTE', 'OPERADOR_VENTAS')
                 """;
 
         try (PreparedStatement stmt =
                 conexion.prepareStatement(sql)) {
 
-            stmt.setInt(1, operadorId);
+            stmt.setInt(1, usuarioId);
 
             try (ResultSet rs = stmt.executeQuery()) {
 
                 if (!rs.next()) {
 
                     throw new PermisoDenegadoException(
-                            "No tiene permisos para procesar pagos");
+                            "El usuario no tiene permisos " +
+                            "para realizar pagos.");
                 }
+
+                return Rol.valueOf(rs.getString("rol"));
             }
         }
     }
 
-    // VALIDAR ORDEN, ENVIO Y PAGO
+    // VALIDAR ORDEN, CLIENTE, ENVIO Y PAGO
 
-    private void validarOrden(Connection conexion,
-                              Pago pago)
+    private void validarOrden(
+            Connection conexion,
+            Pago pago,
+            int usuarioId,
+            Rol rol)
             throws SQLException,
                    OrdenNoEncontradaException,
-                   DatosInvalidosException {
+                   DatosInvalidosException,
+                   PermisoDenegadoException {
 
         String sql = """
-                SELECT o.estado AS estado_orden,
+                SELECT o.cliente_id,
+                       o.estado AS estado_orden,
                        o.total_centavos,
                        p.estado AS estado_pago,
                        e.estado AS estado_envio,
@@ -168,19 +178,47 @@ public class PagoDAOImpl implements PagoDAO {
                 if (!rs.next()) {
 
                     throw new OrdenNoEncontradaException(
-                            "No se encontro la orden");
+                            "No se encontro la orden ingresada.");
                 }
+
+                // VALIDAR QUE SEA UNA ORDEN PROPIA
+
+                if (rol == Rol.CLIENTE &&
+                        rs.getInt("cliente_id") != usuarioId) {
+
+                    throw new PermisoDenegadoException(
+                            "No puede pagar una orden " +
+                            "que pertenece a otro cliente.");
+                }
+
+                // VALIDAR ESTADO DE LA ORDEN
 
                 String estadoOrden =
                         rs.getString("estado_orden");
 
-                if (!Set.of("CREADA",
-                            "PENDIENTE_PAGO")
-                            .contains(estadoOrden)) {
+                if (!Set.of("CREADA", "PENDIENTE_PAGO")
+                        .contains(estadoOrden)) {
 
                     throw new DatosInvalidosException(
-                            "La orden no se encuentra pendiente de pago");
+                            "La orden no puede pagarse porque " +
+                            "se encuentra en estado " +
+                            estadoOrden + ".");
                 }
+
+                // VALIDAR PAGO EXISTENTE
+
+                String estadoPago =
+                        rs.getString("estado_pago");
+
+                if (estadoPago != null &&
+                        !estadoPago.equals("RECHAZADO")) {
+
+                    throw new DatosInvalidosException(
+                            "La orden ya tiene un pago registrado " +
+                            "con estado " + estadoPago + ".");
+                }
+
+                // VALIDAR ENVIO
 
                 boolean requiereEnvio =
                         rs.getInt("requiere_envio") != 0;
@@ -188,19 +226,31 @@ public class PagoDAOImpl implements PagoDAO {
                 String estadoEnvio =
                         rs.getString("estado_envio");
 
+                if (requiereEnvio && estadoEnvio == null) {
+
+                    throw new DatosInvalidosException(
+                            "Debe registrar un envio antes de pagar.");
+                }
+
                 if (requiereEnvio &&
                         !"PENDIENTE".equals(estadoEnvio)) {
 
                     throw new DatosInvalidosException(
-                            "Debe registrar un envio antes de pagar");
+                            "El envio no se encuentra en " +
+                            "un estado valido para realizar el pago.");
                 }
+
+                // VALIDAR PAGO CONTRA ENTREGA
 
                 if (!requiereEnvio &&
                         pago.getTipo() == TipoPago.CONTRA_ENTREGA) {
 
                     throw new DatosInvalidosException(
-                            "Contra entrega requiere productos fisicos");
+                            "El pago contra entrega solo esta " +
+                            "disponible para compras con envio fisico.");
                 }
+
+                // VALIDAR IMPORTE TOTAL
 
                 long totalCentavos;
 
@@ -213,7 +263,7 @@ public class PagoDAOImpl implements PagoDAO {
                 } catch (ArithmeticException e) {
 
                     throw new DatosInvalidosException(
-                            "El total supera el importe permitido");
+                            "El importe supera el limite permitido.");
                 }
 
                 BigDecimal total = BigDecimal.valueOf(
@@ -222,18 +272,8 @@ public class PagoDAOImpl implements PagoDAO {
                 if (total.compareTo(pago.getMonto()) != 0) {
 
                     throw new DatosInvalidosException(
-                            "El monto no coincide con el total " +
-                            "de productos y envio");
-                }
-
-                String estadoPago =
-                        rs.getString("estado_pago");
-
-                if (estadoPago != null &&
-                        !estadoPago.equals("RECHAZADO")) {
-
-                    throw new DatosInvalidosException(
-                            "La orden ya tiene un pago registrado");
+                            "El importe del pago no coincide " +
+                            "con el total de la compra.");
                 }
             }
         }
@@ -268,6 +308,7 @@ public class PagoDAOImpl implements PagoDAO {
                 conexion.prepareStatement(sql)) {
 
             stmt.setString(1, pago.getNumeroOrden());
+
             stmt.setString(2, pago.getTipo().name());
 
             stmt.setLong(3, pago.getMonto()
@@ -275,12 +316,14 @@ public class PagoDAOImpl implements PagoDAO {
                     .longValueExact());
 
             stmt.setString(4, pago.getFecha().toString());
+
             stmt.setString(5, pago.getEstado().name());
 
             if (stmt.executeUpdate() != 1) {
 
                 throw new DatosInvalidosException(
-                        "No se puede registrar nuevamente el pago");
+                        "La orden ya tiene un pago registrado " +
+                        "que no puede reemplazarse.");
             }
         }
     }
@@ -307,7 +350,7 @@ public class PagoDAOImpl implements PagoDAO {
             if (stmt.executeUpdate() != 1) {
 
                 throw new DatosInvalidosException(
-                        "No se pudo actualizar la orden");
+                        "No se pudo actualizar el estado de la orden.");
             }
         }
     }
@@ -370,7 +413,7 @@ public class PagoDAOImpl implements PagoDAO {
         } catch (SQLException e) {
 
             throw new IllegalStateException(
-                    "Error al consultar los pagos", e);
+                    "No se pudieron consultar los pagos.", e);
         }
 
         return pagos;

@@ -2,6 +2,8 @@ package servicios;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+
+import java.util.ArrayList;
 import java.util.List;
 
 import clases.*;
@@ -19,10 +21,11 @@ public class PagoServicio {
     private final OrdenServicio ordenServicio;
     private final EnvioDAO envioDAO;
 
-    public PagoServicio(PagoDAO pagoDAO,
-                        UsuarioDAO usuarioDAO,
-                        OrdenServicio ordenServicio,
-                        EnvioDAO envioDAO) {
+    public PagoServicio(
+            PagoDAO pagoDAO,
+            UsuarioDAO usuarioDAO,
+            OrdenServicio ordenServicio,
+            EnvioDAO envioDAO) {
 
         this.pagoDAO = pagoDAO;
         this.usuarioDAO = usuarioDAO;
@@ -33,8 +36,10 @@ public class PagoServicio {
     // TARJETA DE CREDITO
 
     public Pago pagarConTarjetaCredito(
-            Usuario operador, String numeroOrden,
-            double limiteDisponible, int cuotas)
+            Usuario usuario,
+            String numeroOrden,
+            double limiteDisponible,
+            int cuotas)
             throws DatosInvalidosException,
                    OrdenNoEncontradaException,
                    PermisoDenegadoException,
@@ -44,14 +49,17 @@ public class PagoServicio {
                 new PagoTarjetaCredito(limiteDisponible, cuotas);
 
         return procesarPago(
-                operador, numeroOrden,
-                TipoPago.TARJETA_CREDITO, procesador);
+                usuario,
+                numeroOrden,
+                TipoPago.TARJETA_CREDITO,
+                procesador);
     }
 
     // TARJETA DE DEBITO
 
     public Pago pagarConTarjetaDebito(
-            Usuario operador, String numeroOrden,
+            Usuario usuario,
+            String numeroOrden,
             double saldoDisponible)
             throws DatosInvalidosException,
                    OrdenNoEncontradaException,
@@ -62,15 +70,19 @@ public class PagoServicio {
                 new PagoTarjetaDebito(saldoDisponible);
 
         return procesarPago(
-                operador, numeroOrden,
-                TipoPago.TARJETA_DEBITO, procesador);
+                usuario,
+                numeroOrden,
+                TipoPago.TARJETA_DEBITO,
+                procesador);
     }
 
     // TRANSFERENCIA BANCARIA
 
     public Pago pagarConTransferencia(
-            Usuario operador, String numeroOrden,
-            double importeTransferido, boolean acreditada)
+            Usuario usuario,
+            String numeroOrden,
+            double importeTransferido,
+            boolean acreditada)
             throws DatosInvalidosException,
                    OrdenNoEncontradaException,
                    PermisoDenegadoException,
@@ -81,15 +93,19 @@ public class PagoServicio {
                         importeTransferido, acreditada);
 
         return procesarPago(
-                operador, numeroOrden,
-                TipoPago.TRANSFERENCIA_BANCARIA, procesador);
+                usuario,
+                numeroOrden,
+                TipoPago.TRANSFERENCIA_BANCARIA,
+                procesador);
     }
 
     // BILLETERA VIRTUAL
 
     public Pago pagarConBilleteraVirtual(
-            Usuario operador, String numeroOrden,
-            double saldoDisponible, boolean habilitada)
+            Usuario usuario,
+            String numeroOrden,
+            double saldoDisponible,
+            boolean habilitada)
             throws DatosInvalidosException,
                    OrdenNoEncontradaException,
                    PermisoDenegadoException,
@@ -100,37 +116,41 @@ public class PagoServicio {
                         saldoDisponible, habilitada);
 
         return procesarPago(
-                operador, numeroOrden,
-                TipoPago.BILLETERA_VIRTUAL, procesador);
+                usuario,
+                numeroOrden,
+                TipoPago.BILLETERA_VIRTUAL,
+                procesador);
     }
 
-    // PAGO CONTRA ENTREGA
+    // REGISTRAR PAGO CONTRA ENTREGA
 
     public Pago registrarContraEntrega(
-            Usuario operador, String numeroOrden)
+            Usuario usuario,
+            String numeroOrden)
             throws DatosInvalidosException,
                    OrdenNoEncontradaException,
                    PermisoDenegadoException {
 
         OrdenCompra orden = obtenerOrdenPendiente(
-                operador, numeroOrden);
+                usuario, numeroOrden);
 
         if (!orden.requiereEnvio()) {
 
             throw new DatosInvalidosException(
-                    "El pago contra entrega requiere productos fisicos");
+                    "El pago contra entrega solo esta disponible " +
+                    "para compras con envio fisico.");
         }
 
         Pago pago = new Pago(
                 orden.getNumero(),
                 TipoPago.CONTRA_ENTREGA,
-                calcularTotal(orden),
+                calcularTotal(orden, true),
                 LocalDateTime.now(),
                 EstadoPago.PENDIENTE
         );
 
         pagoDAO.registrarResultado(
-                pago, operador.getId());
+                pago, usuario.getId());
 
         return pago;
     }
@@ -138,7 +158,7 @@ public class PagoServicio {
     // PROCESAR PAGO MEDIANTE STRATEGY
 
     private Pago procesarPago(
-            Usuario operador,
+            Usuario usuario,
             String numeroOrden,
             TipoPago tipoPago,
             ProcesadorPago procesador)
@@ -148,22 +168,25 @@ public class PagoServicio {
                    PagoRechazadoException {
 
         OrdenCompra orden = obtenerOrdenPendiente(
-                operador, numeroOrden);
+                usuario, numeroOrden);
 
-        BigDecimal monto = calcularTotal(orden);
+        BigDecimal monto = calcularTotal(orden, true);
 
         double importe = monto.doubleValue();
 
         if (!Double.isFinite(importe) ||
                 importe <= 0 ||
                 BigDecimal.valueOf(importe)
-                          .compareTo(monto) != 0) {
+                        .compareTo(monto) != 0) {
 
             throw new DatosInvalidosException(
-                    "El importe no puede procesarse correctamente");
+                    "El importe no puede procesarse correctamente.");
         }
 
-        boolean aprobado = procesador.procesarPago(importe);
+        // POLIMORFISMO
+
+        boolean aprobado =
+                procesador.procesarPago(importe);
 
         Pago pago = new Pago(
                 orden.getNumero(),
@@ -171,17 +194,19 @@ public class PagoServicio {
                 monto,
                 LocalDateTime.now(),
                 aprobado
-                    ? EstadoPago.APROBADO
-                    : EstadoPago.RECHAZADO
+                        ? EstadoPago.APROBADO
+                        : EstadoPago.RECHAZADO
         );
 
         pagoDAO.registrarResultado(
-                pago, operador.getId());
+                pago, usuario.getId());
 
         if (!aprobado) {
 
             throw new PagoRechazadoException(
-                    "Pago rechazado. Puede intentar nuevamente");
+                    "El pago fue rechazado. " +
+                    "Verifique los datos del medio de pago " +
+                    "y vuelva a intentarlo.");
         }
 
         return pago;
@@ -189,17 +214,35 @@ public class PagoServicio {
 
     // CALCULAR TOTAL CON ENVIO
 
-    private BigDecimal calcularTotal(OrdenCompra orden)
+    private BigDecimal calcularTotal(
+            OrdenCompra orden,
+            boolean paraPagar)
             throws DatosInvalidosException {
 
         Envio envio = envioDAO.buscarPorOrden(
                 orden.getNumero());
 
-        if (orden.requiereEnvio() &&
-                (envio == null || envio.estaCancelado())) {
+        if (orden.requiereEnvio()) {
 
-            throw new DatosInvalidosException(
-                    "Debe registrar un envio antes de pagar");
+            if (envio == null) {
+
+                throw new DatosInvalidosException(
+                        "La orden todavia no tiene un envio registrado. " +
+                        "Ingrese al modulo de envios antes de pagar.");
+            }
+
+            if (envio.estaCancelado()) {
+
+                throw new DatosInvalidosException(
+                        "El envio asociado a la orden esta cancelado.");
+            }
+
+            if (paraPagar &&
+                    envio.getEstado() != EstadoEnvio.PENDIENTE) {
+
+                throw new DatosInvalidosException(
+                        "El envio no se encuentra pendiente.");
+            }
         }
 
         BigDecimal costoEnvio = envio == null
@@ -216,69 +259,157 @@ public class PagoServicio {
         } catch (ArithmeticException e) {
 
             throw new DatosInvalidosException(
-                    "El total supera el importe permitido");
+                    "El importe total supera el limite permitido.");
         }
 
         return total;
     }
 
-    // CONSULTAR TOTAL A PAGAR
+    // CONSULTAR TOTAL DE UNA ORDEN
 
     public BigDecimal consultarTotal(
-            Usuario usuario, String numeroOrden)
+            Usuario usuario,
+            String numeroOrden)
             throws DatosInvalidosException,
                    OrdenNoEncontradaException,
                    PermisoDenegadoException {
 
-        OrdenCompra orden = ordenServicio.buscarPorNumero(
+        validarUsuarioPago(usuario);
+
+        OrdenCompra orden =
+                ordenServicio.buscarPorNumero(
+                        usuario, numeroOrden);
+
+        return calcularTotal(orden, false);
+    }
+
+    // CONSULTAR TOTAL PENDIENTE DE PAGO
+
+    public BigDecimal consultarTotalPendiente(
+            Usuario usuario,
+            String numeroOrden)
+            throws DatosInvalidosException,
+                   OrdenNoEncontradaException,
+                   PermisoDenegadoException {
+
+        OrdenCompra orden = obtenerOrdenPendiente(
                 usuario, numeroOrden);
 
-        return calcularTotal(orden);
+        return calcularTotal(orden, true);
     }
 
     // CONSULTAR PAGO
 
     public Pago consultarPago(
-            Usuario usuario, String numeroOrden)
+            Usuario usuario,
+            String numeroOrden)
             throws DatosInvalidosException,
                    OrdenNoEncontradaException,
                    PermisoDenegadoException {
 
-        OrdenCompra orden = ordenServicio.buscarPorNumero(
-                usuario, numeroOrden);
+        validarUsuarioPago(usuario);
+
+        OrdenCompra orden =
+                ordenServicio.buscarPorNumero(
+                        usuario, numeroOrden);
 
         return pagoDAO.buscarPorOrden(
                 orden.getNumero());
     }
 
-    // LISTAR PAGOS
+    // LISTAR TODOS LOS PAGOS
 
     public List<Pago> listarPagos(Usuario operador)
             throws PermisoDenegadoException {
 
-        validarOperador(operador);
+        Usuario actual = validarUsuarioPago(operador);
+
+        if (actual.getRol() != Rol.OPERADOR_VENTAS) {
+
+            throw new PermisoDenegadoException(
+                    "Solo el operador de ventas puede " +
+                    "consultar todos los pagos.");
+        }
 
         return pagoDAO.obtenerTodos();
+    }
+
+    // LISTAR ORDENES SEGUN EL ROL
+
+    public List<OrdenCompra> listarOrdenes(Usuario usuario)
+            throws PermisoDenegadoException {
+
+        Usuario actual = validarUsuarioPago(usuario);
+
+        if (actual.getRol() == Rol.CLIENTE) {
+
+            return ordenServicio.listarMisOrdenes(actual);
+        }
+
+        return ordenServicio.listarTodas(actual);
+    }
+
+    // LISTAR ORDENES PENDIENTES DE PAGO
+
+    public List<OrdenCompra> listarOrdenesPendientes(
+            Usuario usuario)
+            throws PermisoDenegadoException {
+
+        List<OrdenCompra> ordenes =
+                listarOrdenes(usuario);
+
+        List<OrdenCompra> pendientes =
+                new ArrayList<>();
+
+        for (OrdenCompra orden : ordenes) {
+
+            if (orden.getEstado() != EstadoOrden.CREADA &&
+                    orden.getEstado() != EstadoOrden.PENDIENTE_PAGO) {
+
+                continue;
+            }
+
+            Pago pago = pagoDAO.buscarPorOrden(
+                    orden.getNumero());
+
+            if (pago == null ||
+                    pago.getEstado() == EstadoPago.RECHAZADO) {
+
+                pendientes.add(orden);
+            }
+        }
+
+        return pendientes;
     }
 
     // OBTENER ORDEN PENDIENTE
 
     private OrdenCompra obtenerOrdenPendiente(
-            Usuario operador, String numeroOrden)
+            Usuario usuario,
+            String numeroOrden)
             throws DatosInvalidosException,
                    OrdenNoEncontradaException,
                    PermisoDenegadoException {
 
-        validarOperador(operador);
+        Usuario actual = validarUsuarioPago(usuario);
 
-        OrdenCompra orden = ordenServicio.buscarPorNumero(
-                operador, numeroOrden);
+        OrdenCompra orden =
+                ordenServicio.buscarPorNumero(
+                        actual, numeroOrden);
+
+        if (actual.getRol() == Rol.CLIENTE &&
+                orden.getClienteId() != actual.getId()) {
+
+            throw new PermisoDenegadoException(
+                    "No puede pagar una orden de otro cliente.");
+        }
 
         if (orden.getEstado() != EstadoOrden.CREADA &&
                 orden.getEstado() != EstadoOrden.PENDIENTE_PAGO) {
 
             throw new DatosInvalidosException(
-                    "La orden no se encuentra pendiente de pago");
+                    "La orden no puede pagarse porque se encuentra " +
+                    "en estado " + orden.getEstado() + ".");
         }
 
         Pago pago = pagoDAO.buscarPorOrden(
@@ -288,15 +419,16 @@ public class PagoServicio {
                 pago.getEstado() != EstadoPago.RECHAZADO) {
 
             throw new DatosInvalidosException(
-                    "La orden ya tiene un pago registrado");
+                    "La orden ya tiene un pago registrado " +
+                    "con estado " + pago.getEstado() + ".");
         }
 
         return orden;
     }
 
-    // VALIDAR OPERADOR
+    // VALIDAR USUARIO HABILITADO PARA PAGAR
 
-    private void validarOperador(Usuario usuario)
+    private Usuario validarUsuarioPago(Usuario usuario)
             throws PermisoDenegadoException {
 
         Usuario actual = usuario == null
@@ -304,11 +436,19 @@ public class PagoServicio {
                 : usuarioDAO.buscarPorId(usuario.getId());
 
         if (actual == null ||
-                actual.getRol() != Rol.OPERADOR_VENTAS ||
                 actual.getEstado() != EstadoUsuario.ACTIVO) {
 
             throw new PermisoDenegadoException(
-                    "No tiene permisos para procesar pagos");
+                    "El usuario no se encuentra habilitado.");
         }
+
+        if (actual.getRol() != Rol.CLIENTE &&
+                actual.getRol() != Rol.OPERADOR_VENTAS) {
+
+            throw new PermisoDenegadoException(
+                    "No tiene permisos para realizar pagos.");
+        }
+
+        return actual;
     }
 }

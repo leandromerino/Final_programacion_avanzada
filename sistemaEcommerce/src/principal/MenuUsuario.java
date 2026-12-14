@@ -4,7 +4,6 @@ import java.util.Scanner;
 
 import clases.Usuario;
 import enums.Rol;
-
 import servicios.UsuarioServicio;
 import excepciones.*;
 
@@ -61,8 +60,7 @@ public class MenuUsuario {
 
         while (true) {
 
-            System.out.println(
-                    "\n=== ADMINISTRADOR INICIAL ===");
+            System.out.println("\n=== ADMINISTRADOR INICIAL ===");
 
             try {
 
@@ -119,19 +117,11 @@ public class MenuUsuario {
 
             switch (opcion) {
 
-                case 1:
-                    iniciarSesion();
-                    break;
+                case 1 -> iniciarSesion();
 
-                case 0:
-                case 13:
-                    System.out.println("Hasta luego.");
-                    break;
+                case 0, 13 -> System.out.println("Hasta luego.");
 
-                default:
-                    System.out.println(
-                            "Error: Opcion invalida. " +
-                            "Seleccione una opcion del menu.");
+                default -> mostrarOpcionInvalida();
             }
 
         } while (opcion != 0 && opcion != 13);
@@ -149,8 +139,7 @@ public class MenuUsuario {
 
                 String email = entrada.email("Email: ");
 
-                String contrasena = entrada.clave(
-                        "Contrasena: ");
+                String contrasena = entrada.clave("Contrasena: ");
 
                 if (contrasena.isBlank()) {
 
@@ -167,26 +156,21 @@ public class MenuUsuario {
                 System.out.println(
                         "Bienvenido " + usuario.getNombre());
 
-                System.out.println(
-                        "Rol: " + usuario.getRol());
+                System.out.println("Rol: " + usuario.getRol());
 
                 switch (usuario.getRol()) {
 
-                    case ADMINISTRADOR:
+                    case ADMINISTRADOR ->
                         menuAdministrador(usuario);
-                        break;
 
-                    case CLIENTE:
+                    case CLIENTE ->
                         menuCliente(usuario);
-                        break;
 
-                    case OPERADOR_VENTAS:
+                    case OPERADOR_VENTAS ->
                         menuOperadorVentas(usuario);
-                        break;
 
-                    case RESPONSABLE_LOGISTICA:
+                    case RESPONSABLE_LOGISTICA ->
                         menuResponsableLogistica(usuario);
-                        break;
                 }
 
                 return;
@@ -233,38 +217,21 @@ public class MenuUsuario {
 
             switch (opcion) {
 
-                case 1:
-                    gestionarUsuarios(administrador);
-                    break;
+                case 1 -> gestionarUsuarios(administrador);
 
-                case 2:
-                    menuRol.iniciar(administrador);
-                    break;
+                case 2 -> menuRol.iniciar(administrador);
 
-                case 3:
-                    menuProducto.iniciar(administrador);
-                    break;
+                case 3 -> menuProducto.iniciar(administrador);
 
-                case 4:
-                    menuCategoria.iniciar(administrador);
-                    break;
+                case 4 -> menuCategoria.iniciar(administrador);
 
-                case 5:
-                    menuInventario.iniciar(administrador);
-                    break;
+                case 5 -> menuInventario.iniciar(administrador);
 
-                case 12:
-                    menuReporte.iniciar(administrador);
-                    break;
+                case 12 -> menuReporte.iniciar(administrador);
 
-                case 0:
-                    System.out.println("Sesion cerrada.");
-                    break;
+                case 0 -> System.out.println("Sesion cerrada.");
 
-                default:
-                    System.out.println(
-                            "Error: Opcion invalida. " +
-                            "Seleccione una opcion del menu.");
+                default -> mostrarOpcionInvalida();
             }
 
         } while (opcion != 0);
@@ -282,7 +249,7 @@ public class MenuUsuario {
             System.out.println("3. Consultar productos");
             System.out.println("6. Carrito de compras");
             System.out.println("7. Ordenes de compra");
-            System.out.println("8. Consultar pagos");
+            System.out.println("8. Realizar y consultar pagos");
             System.out.println("9. Gestion de envios");
             System.out.println("10. Seguimiento de pedidos");
             System.out.println("11. Post compra");
@@ -293,42 +260,23 @@ public class MenuUsuario {
 
             switch (opcion) {
 
-                case 3:
-                    menuProducto.iniciarConsulta(cliente);
-                    break;
+                case 3 -> menuProducto.iniciarConsulta(cliente);
 
-                case 6:
-                    menuCarrito.iniciar(cliente);
-                    break;
+                case 6 -> menuCarrito.iniciar(cliente);
 
-                case 7:
-                    menuOrden.iniciarCliente(cliente);
-                    break;
+                case 7 -> menuOrden.iniciarCliente(cliente);
 
-                case 8:
-                    menuPago.iniciarCliente(cliente);
-                    break;
+                case 8 -> menuPago.iniciarCliente(cliente);
 
-                case 9:
-                    menuEnvio.iniciar(cliente);
-                    break;
+                case 9 -> menuEnvio.iniciar(cliente);
 
-                case 10:
-                    menuSeguimiento.iniciar(cliente);
-                    break;
+                case 10 -> menuSeguimiento.iniciar(cliente);
 
-                case 11:
-                    menuPostCompra.iniciar(cliente);
-                    break;
+                case 11 -> menuPostCompra.iniciar(cliente);
 
-                case 0:
-                    System.out.println("Sesion cerrada.");
-                    break;
+                case 0 -> System.out.println("Sesion cerrada.");
 
-                default:
-                    System.out.println(
-                            "Error: Opcion invalida. " +
-                            "Seleccione una opcion del menu.");
+                default -> mostrarOpcionInvalida();
             }
 
         } while (opcion != 0);
@@ -342,9 +290,7 @@ public class MenuUsuario {
 
         do {
 
-            System.out.println(
-                    "\n=== MENU OPERADOR DE VENTAS ===");
-
+            System.out.println("\n=== MENU OPERADOR DE VENTAS ===");
             System.out.println("7. Gestion de ordenes");
             System.out.println("8. Procesamiento de pagos");
             System.out.println("9. Preparacion de pedidos");
@@ -357,34 +303,19 @@ public class MenuUsuario {
 
             switch (opcion) {
 
-                case 7:
-                    menuOrden.iniciarOperador(operador);
-                    break;
+                case 7 -> menuOrden.iniciarOperador(operador);
 
-                case 8:
-                    menuPago.iniciarOperador(operador);
-                    break;
+                case 8 -> menuPago.iniciarOperador(operador);
 
-                case 9:
-                    menuEnvio.iniciar(operador);
-                    break;
+                case 9 -> menuEnvio.iniciar(operador);
 
-                case 10:
-                    menuSeguimiento.iniciar(operador);
-                    break;
+                case 10 -> menuSeguimiento.iniciar(operador);
 
-                case 11:
-                    menuPostCompra.iniciar(operador);
-                    break;
+                case 11 -> menuPostCompra.iniciar(operador);
 
-                case 0:
-                    System.out.println("Sesion cerrada.");
-                    break;
+                case 0 -> System.out.println("Sesion cerrada.");
 
-                default:
-                    System.out.println(
-                            "Error: Opcion invalida. " +
-                            "Seleccione una opcion del menu.");
+                default -> mostrarOpcionInvalida();
             }
 
         } while (opcion != 0);
@@ -392,16 +323,13 @@ public class MenuUsuario {
 
     // MENU RESPONSABLE DE LOGISTICA
 
-    private void menuResponsableLogistica(
-            Usuario responsable) {
+    private void menuResponsableLogistica(Usuario responsable) {
 
         int opcion;
 
         do {
 
-            System.out.println(
-                    "\n=== MENU RESPONSABLE DE LOGISTICA ===");
-
+            System.out.println("\n=== MENU RESPONSABLE DE LOGISTICA ===");
             System.out.println("9. Gestion de envios");
             System.out.println("10. Seguimiento de pedidos");
             System.out.println("0. Cerrar sesion");
@@ -411,22 +339,13 @@ public class MenuUsuario {
 
             switch (opcion) {
 
-                case 9:
-                    menuEnvio.iniciar(responsable);
-                    break;
+                case 9 -> menuEnvio.iniciar(responsable);
 
-                case 10:
-                    menuSeguimiento.iniciar(responsable);
-                    break;
+                case 10 -> menuSeguimiento.iniciar(responsable);
 
-                case 0:
-                    System.out.println("Sesion cerrada.");
-                    break;
+                case 0 -> System.out.println("Sesion cerrada.");
 
-                default:
-                    System.out.println(
-                            "Error: Opcion invalida. " +
-                            "Seleccione una opcion del menu.");
+                default -> mostrarOpcionInvalida();
             }
 
         } while (opcion != 0);
@@ -457,36 +376,19 @@ public class MenuUsuario {
 
                 switch (opcion) {
 
-                    case 1:
-                        registrarUsuario(administrador);
-                        break;
+                    case 1 -> registrarUsuario(administrador);
 
-                    case 2:
-                        modificarUsuario(administrador);
-                        break;
+                    case 2 -> modificarUsuario(administrador);
 
-                    case 3:
-                        eliminarUsuario(administrador);
-                        break;
+                    case 3 -> eliminarUsuario(administrador);
 
-                    case 4:
-                        buscarUsuario(administrador);
-                        break;
+                    case 4 -> buscarUsuario(administrador);
 
-                    case 5:
-                        listarUsuarios(administrador);
-                        break;
+                    case 5 -> listarUsuarios(administrador);
 
-                    case 6:
-                        activarUsuario(administrador);
-                        break;
+                    case 6 -> activarUsuario(administrador);
 
-                    case 7:
-                        desactivarUsuario(administrador);
-                        break;
-
-                    case 0:
-                        break;
+                    case 7 -> desactivarUsuario(administrador);
                 }
 
             } catch (DatosInvalidosException |
@@ -525,8 +427,7 @@ public class MenuUsuario {
 
                 String contrasena = entrada.claveMinima(
                         "Contrasena (minimo 8 caracteres): ",
-                        8,
-                        false);
+                        8, false);
 
                 Rol rol = seleccionarRol();
 
@@ -539,7 +440,7 @@ public class MenuUsuario {
                         rol);
 
                 System.out.println(
-                        "\nUsuario registrado correctamente.");
+                        "Usuario registrado correctamente.");
 
                 return;
 
@@ -591,8 +492,7 @@ public class MenuUsuario {
 
                 String contrasena = entrada.claveMinima(
                         "Nueva contrasena (Enter para conservar): ",
-                        8,
-                        true);
+                        8, true);
 
                 Rol rol;
 
@@ -618,7 +518,7 @@ public class MenuUsuario {
                         rol);
 
                 System.out.println(
-                        "\nUsuario modificado correctamente.");
+                        "Usuario modificado correctamente.");
 
                 return;
 
@@ -666,10 +566,9 @@ public class MenuUsuario {
         }
     }
 
-    // SELECCIONAR USUARIO Y VALIDAR ID
+    // SELECCIONAR USUARIO
 
-    private Usuario seleccionarUsuario(
-            Usuario administrador)
+    private Usuario seleccionarUsuario(Usuario administrador)
             throws PermisoDenegadoException {
 
         while (true) {
@@ -706,8 +605,6 @@ public class MenuUsuario {
             throws UsuarioNoEncontradoException,
                    PermisoDenegadoException {
 
-        System.out.println("\n=== ELIMINAR USUARIO ===");
-
         Usuario usuario = seleccionarUsuario(administrador);
 
         if (usuario == null) {
@@ -737,8 +634,6 @@ public class MenuUsuario {
     private void buscarUsuario(Usuario administrador)
             throws PermisoDenegadoException {
 
-        System.out.println("\n=== BUSCAR USUARIO ===");
-
         Usuario usuario = seleccionarUsuario(administrador);
 
         if (usuario != null) {
@@ -764,8 +659,6 @@ public class MenuUsuario {
             throws UsuarioNoEncontradoException,
                    PermisoDenegadoException {
 
-        System.out.println("\n=== ACTIVAR USUARIO ===");
-
         Usuario usuario = seleccionarUsuario(administrador);
 
         if (usuario == null) {
@@ -785,8 +678,6 @@ public class MenuUsuario {
     private void desactivarUsuario(Usuario administrador)
             throws UsuarioNoEncontradoException,
                    PermisoDenegadoException {
-
-        System.out.println("\n=== DESACTIVAR USUARIO ===");
 
         Usuario usuario = seleccionarUsuario(administrador);
 
@@ -810,5 +701,14 @@ public class MenuUsuario {
         System.out.println("\n=== SELECCIONAR ROL ===");
 
         return entrada.elegir(Rol.values());
+    }
+
+    // MOSTRAR OPCION INVALIDA
+
+    private void mostrarOpcionInvalida() {
+
+        System.out.println(
+                "Error: Opcion invalida. " +
+                "Seleccione una opcion del menu.");
     }
 }

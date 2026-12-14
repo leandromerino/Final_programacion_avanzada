@@ -143,7 +143,9 @@ public class Main {
 
             MenuCarrito menuCarrito =
                     new MenuCarrito(
-                            scanner, carritoServicio);
+                            scanner,
+                            carritoServicio,
+                            productoServicio);
 
             MenuOrden menuOrden =
                     new MenuOrden(

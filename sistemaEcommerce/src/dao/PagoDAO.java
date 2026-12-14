@@ -10,7 +10,7 @@ import excepciones.PermisoDenegadoException;
 
 public interface PagoDAO {
 
-    void registrarResultado(Pago pago, int operadorId)
+    void registrarResultado(Pago pago, int usuarioId)
             throws DatosInvalidosException,
                    OrdenNoEncontradaException,
                    PermisoDenegadoException;
