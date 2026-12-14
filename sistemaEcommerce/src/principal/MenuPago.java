@@ -1,5 +1,6 @@
 package principal;
 
+import java.math.BigDecimal;
 import java.util.Scanner;
 
 import clases.Pago;
@@ -10,17 +11,18 @@ import servicios.PagoServicio;
 
 public class MenuPago {
 
-    private final EntradaConsola entrada;
+    private final ValidacionMenu entrada;
     private final PagoServicio pagoServicio;
 
-    public MenuPago(Scanner scanner,
-                    PagoServicio pagoServicio) {
+    public MenuPago(
+            Scanner scanner,
+            PagoServicio pagoServicio) {
 
-        this.entrada = new EntradaConsola(scanner);
+        this.entrada = new ValidacionMenu(scanner);
         this.pagoServicio = pagoServicio;
     }
 
-    // MENU OPERADOR DE VENTAS
+    // MENU OPERADOR
 
     public void iniciarOperador(Usuario operador) {
 
@@ -38,36 +40,25 @@ public class MenuPago {
             System.out.println("7. Listar todos los pagos");
             System.out.println("0. Volver");
 
-            opcion = entrada.entero(
-                    "Seleccione una opcion: ");
+            opcion = entrada.opcion(0, 1, 2, 3, 4, 5, 6, 7);
 
-            try {
+            if (opcion >= 1 && opcion <= 5) {
 
-                if (opcion >= 1 && opcion <= 5) {
+                final int medioPago = opcion;
 
-                    procesarPago(operador, opcion);
+                entrada.ejecutar(
+                        () -> procesarPago(operador, medioPago));
 
-                } else if (opcion == 6) {
+            } else if (opcion == 6) {
 
-                    consultarPago(operador);
+                entrada.ejecutar(
+                        () -> consultarPago(operador));
 
-                } else if (opcion == 7) {
+            } else if (opcion == 7) {
 
-                    entrada.mostrar(
-                            pagoServicio.listarPagos(operador));
-
-                } else if (opcion != 0) {
-
-                    System.out.println("Opcion invalida");
-                }
-
-            } catch (DatosInvalidosException |
-                     OrdenNoEncontradaException |
-                     PermisoDenegadoException |
-                     PagoRechazadoException |
-                     IllegalStateException e) {
-
-                System.out.println("Error: " + e.getMessage());
+                entrada.ejecutar(
+                        () -> entrada.mostrar(
+                                pagoServicio.listarPagos(operador)));
             }
 
         } while (opcion != 0);
@@ -75,81 +66,157 @@ public class MenuPago {
 
     // PROCESAR PAGO
 
-    private void procesarPago(Usuario operador, int opcion)
-            throws DatosInvalidosException,
-                   OrdenNoEncontradaException,
-                   PermisoDenegadoException,
-                   PagoRechazadoException {
+    private void procesarPago(
+            Usuario operador, int opcion)
+            throws Exception {
 
-        String numeroOrden = entrada.texto(
-                "Numero de orden: ");
+        String numeroOrden = entrada.campo(() -> {
 
-        System.out.println("Total a pagar: $" +
-                pagoServicio.consultarTotal(
-                        operador, numeroOrden));
+            String numero = entrada.textoObligatorio(
+                    "Numero de orden: ", "numero de orden");
 
-        Pago pago = switch (opcion) {
+            pagoServicio.consultarTotal(operador, numero);
 
-            case 1 -> pagoServicio.pagarConTarjetaCredito(
-                    operador,
-                    numeroOrden,
-                    entrada.importe(
-                            "Limite disponible: $").doubleValue(),
-                    entrada.entero("Cuotas (1, 3, 6, 12): "));
+            Pago existente = pagoServicio.consultarPago(
+                    operador, numero);
 
-            case 2 -> pagoServicio.pagarConTarjetaDebito(
-                    operador,
-                    numeroOrden,
-                    entrada.importe(
-                            "Saldo disponible: $").doubleValue());
+            if (existente != null &&
+                    existente.getEstado() != enums.EstadoPago.RECHAZADO) {
 
-            case 3 -> pagoServicio.pagarConTransferencia(
-                    operador,
-                    numeroOrden,
-                    entrada.importe(
-                            "Importe transferido: $").doubleValue(),
-                    entrada.confirmar(
-                            "Transferencia acreditada? (S/N): "));
-
-            case 4 -> pagoServicio.pagarConBilleteraVirtual(
-                    operador,
-                    numeroOrden,
-                    entrada.importe(
-                            "Saldo disponible: $").doubleValue(),
-                    entrada.confirmar(
-                            "Billetera habilitada? (S/N): "));
-
-            case 5 -> entrada.confirmar(
-                    "Confirmar pago contra entrega? (S/N): ")
-                        ? pagoServicio.registrarContraEntrega(
-                                operador, numeroOrden)
-                        : null;
-
-            default -> throw new DatosInvalidosException(
-                    "Medio de pago invalido");
-        };
-
-        if (pago != null) {
-
-            if (pago.estaAprobado()) {
-
-                System.out.println(
-                        "Pago aprobado correctamente");
-
-                System.out.println(
-                        "Estado de la orden: PAGADA");
-
-            } else {
-
-                System.out.println(
-                        "Pago contra entrega pendiente");
+                throw new DatosInvalidosException(
+                        "La orden ya tiene un pago registrado con estado " +
+                        existente.getEstado() + ".");
             }
 
-            System.out.println(pago);
+            return numero;
+        });
 
-        } else {
+        BigDecimal total = pagoServicio.consultarTotal(
+                operador, numeroOrden);
 
-            System.out.println("Operacion cancelada");
+        System.out.println("Total a pagar: $" + total);
+
+        while (true) {
+
+            try {
+
+                Pago pago = switch (opcion) {
+
+                    case 1 -> pagoServicio.pagarConTarjetaCredito(
+                            operador,
+                            numeroOrden,
+                            entrada.decimalNoNegativo(
+                                    "Limite disponible: $"),
+                            solicitarCuotas());
+
+                    case 2 -> pagoServicio.pagarConTarjetaDebito(
+                            operador,
+                            numeroOrden,
+                            entrada.decimalNoNegativo(
+                                    "Saldo disponible: $"));
+
+                    case 3 -> pagoServicio.pagarConTransferencia(
+                            operador,
+                            numeroOrden,
+                            entrada.decimalPositivo(
+                                    "Importe transferido: $"),
+                            entrada.confirmar(
+                                    "Transferencia acreditada? (S/N): "));
+
+                    case 4 -> pagoServicio.pagarConBilleteraVirtual(
+                            operador,
+                            numeroOrden,
+                            entrada.decimalNoNegativo(
+                                    "Saldo disponible: $"),
+                            entrada.confirmar(
+                                    "Billetera habilitada? (S/N): "));
+
+                    case 5 -> entrada.confirmar(
+                            "Confirma el pago contra entrega? (S/N): ")
+                                ? pagoServicio.registrarContraEntrega(
+                                        operador, numeroOrden)
+                                : null;
+
+                    default -> throw new DatosInvalidosException(
+                            "Medio de pago invalido.");
+                };
+
+                if (pago == null) {
+
+                    System.out.println("Operacion cancelada.");
+                    return;
+                }
+
+                if (pago.estaAprobado()) {
+
+                    System.out.println("Pago aprobado correctamente.");
+                    System.out.println("Estado de la orden: PAGADA");
+
+                } else {
+
+                    System.out.println(
+                            "Pago contra entrega pendiente.");
+                }
+
+                System.out.println(pago);
+
+                return;
+
+            } catch (PagoRechazadoException e) {
+
+                entrada.mostrarError(e);
+
+                mostrarMotivoPosible(opcion);
+
+                if (!entrada.confirmar(
+                        "Desea volver a intentar el pago? (S/N): ")) {
+
+                    return;
+                }
+            }
+        }
+    }
+
+    // VALIDAR CUOTAS
+
+    private int solicitarCuotas() {
+
+        while (true) {
+
+            int cuotas = entrada.enteroPositivo(
+                    "Cantidad de cuotas (1, 3, 6 o 12): ");
+
+            if (cuotas == 1 || cuotas == 3 ||
+                    cuotas == 6 || cuotas == 12) {
+
+                return cuotas;
+            }
+
+            System.out.println(
+                    "Error: Las cuotas permitidas son 1, 3, 6 y 12.");
+        }
+    }
+
+    // MENSAJES SEGUN EL MEDIO DE PAGO
+
+    private void mostrarMotivoPosible(int opcion) {
+
+        switch (opcion) {
+
+            case 1 -> System.out.println(
+                    "Verifique que el limite de la tarjeta sea " +
+                    "suficiente para cubrir el importe.");
+
+            case 2 -> System.out.println(
+                    "Verifique que el saldo disponible sea suficiente.");
+
+            case 3 -> System.out.println(
+                    "Verifique el importe transferido y que la " +
+                    "transferencia este acreditada.");
+
+            case 4 -> System.out.println(
+                    "Verifique el saldo y que la billetera " +
+                    "virtual este habilitada.");
         }
     }
 
@@ -165,30 +232,12 @@ public class MenuPago {
             System.out.println("1. Consultar pago");
             System.out.println("0. Volver");
 
-            opcion = entrada.entero(
-                    "Seleccione una opcion: ");
+            opcion = entrada.opcion(0, 1);
 
-            try {
+            if (opcion == 1) {
 
-                switch (opcion) {
-
-                    case 1:
-                        consultarPago(cliente);
-                        break;
-
-                    case 0:
-                        break;
-
-                    default:
-                        System.out.println("Opcion invalida");
-                }
-
-            } catch (DatosInvalidosException |
-                     OrdenNoEncontradaException |
-                     PermisoDenegadoException |
-                     IllegalStateException e) {
-
-                System.out.println("Error: " + e.getMessage());
+                entrada.ejecutar(
+                        () -> consultarPago(cliente));
             }
 
         } while (opcion != 0);
@@ -197,20 +246,21 @@ public class MenuPago {
     // CONSULTAR PAGO
 
     private void consultarPago(Usuario usuario)
-            throws DatosInvalidosException,
-                   OrdenNoEncontradaException,
-                   PermisoDenegadoException {
+            throws Exception {
 
-        String numeroOrden = entrada.texto(
-                "Numero de orden: ");
+        Pago pago = entrada.campo(() -> {
 
-        Pago pago = pagoServicio.consultarPago(
-                usuario, numeroOrden);
+            String numero = entrada.textoObligatorio(
+                    "Numero de orden: ", "numero de orden");
+
+            return pagoServicio.consultarPago(
+                    usuario, numero);
+        });
 
         if (pago == null) {
 
             System.out.println(
-                    "La orden no tiene un pago registrado");
+                    "La orden todavia no tiene un pago registrado.");
 
         } else {
 

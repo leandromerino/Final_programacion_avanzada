@@ -5,23 +5,20 @@ import java.util.Scanner;
 
 import clases.Usuario;
 import enums.Rol;
-
-import servicios.UsuarioServicio;
 import excepciones.*;
+import servicios.UsuarioServicio;
 
 public class MenuRol {
 
-    private final EntradaConsola entrada;
+    private final ValidacionMenu entrada;
     private final UsuarioServicio usuarioServicio;
 
     public MenuRol(Scanner scanner,
                    UsuarioServicio usuarioServicio) {
 
-        this.entrada = new EntradaConsola(scanner);
+        this.entrada = new ValidacionMenu(scanner);
         this.usuarioServicio = usuarioServicio;
     }
-
-    // MENU DE ROLES
 
     public void iniciar(Usuario administrador) {
 
@@ -36,62 +33,36 @@ public class MenuRol {
             System.out.println("4. Cambiar rol de un usuario");
             System.out.println("0. Volver");
 
-            opcion = entrada.entero(
-                    "Seleccione una opcion: ");
+            opcion = entrada.opcion(0, 1, 2, 3, 4);
 
-            try {
+            switch (opcion) {
 
-                switch (opcion) {
+                case 1 -> entrada.ejecutar(
+                        () -> listarRoles(administrador));
 
-                    case 1:
-                        listarRoles(administrador);
-                        break;
+                case 2 -> entrada.ejecutar(
+                        () -> consultarPermisos(administrador));
 
-                    case 2:
-                        consultarPermisos(administrador);
-                        break;
+                case 3 -> entrada.ejecutar(
+                        () -> listarUsuariosPorRol(administrador));
 
-                    case 3:
-                        listarUsuariosPorRol(administrador);
-                        break;
-
-                    case 4:
-                        cambiarRol(administrador);
-                        break;
-
-                    case 0:
-                        break;
-
-                    default:
-                        System.out.println("Opcion invalida");
-                }
-
-            } catch (DatosInvalidosException |
-                     UsuarioNoEncontradoException |
-                     UsuarioDuplicadoException |
-                     PermisoDenegadoException |
-                     IllegalStateException e) {
-
-                System.out.println("Error: " + e.getMessage());
+                case 4 -> entrada.ejecutar(
+                        () -> cambiarRol(administrador));
             }
 
         } while (opcion != 0);
     }
 
-    // LISTAR ROLES DISPONIBLES
-
     private void listarRoles(Usuario administrador)
-            throws PermisoDenegadoException {
+            throws Exception {
 
         List<Usuario> usuarios =
                 usuarioServicio.listar(administrador);
 
-        System.out.println("\n=== ROLES DISPONIBLES ===");
-
         for (Rol rol : Rol.values()) {
 
             long cantidad = usuarios.stream()
-                    .filter(usuario -> usuario.getRol() == rol)
+                    .filter(u -> u.getRol() == rol)
                     .count();
 
             System.out.println(
@@ -99,15 +70,10 @@ public class MenuRol {
         }
     }
 
-    // CONSULTAR PERMISOS
-
     private void consultarPermisos(Usuario administrador)
-            throws PermisoDenegadoException,
-                   DatosInvalidosException {
+            throws Exception {
 
         usuarioServicio.listar(administrador);
-
-        System.out.println("\n=== SELECCIONAR ROL ===");
 
         Rol rol = entrada.elegir(Rol.values());
 
@@ -115,22 +81,21 @@ public class MenuRol {
 
         switch (rol) {
 
-            case CLIENTE:
+            case CLIENTE -> {
 
                 System.out.println("- Consultar productos");
                 System.out.println("- Administrar carrito");
                 System.out.println("- Realizar compras");
-                System.out.println("- Consultar ordenes");
-                System.out.println("- Consultar pagos");
+                System.out.println("- Consultar ordenes y pagos propios");
                 System.out.println("- Registrar y consultar envios propios");
                 System.out.println("- Consultar seguimiento");
                 System.out.println("- Generar reclamos");
                 System.out.println("- Solicitar devoluciones");
                 System.out.println("- Calificar productos");
+                System.out.println("- Consultar calificaciones");
+            }
 
-                break;
-
-            case ADMINISTRADOR:
+            case ADMINISTRADOR -> {
 
                 System.out.println("- Gestionar usuarios");
                 System.out.println("- Gestionar roles");
@@ -138,10 +103,9 @@ public class MenuRol {
                 System.out.println("- Gestionar categorias");
                 System.out.println("- Gestionar inventario");
                 System.out.println("- Consultar reportes");
+            }
 
-                break;
-
-            case OPERADOR_VENTAS:
+            case OPERADOR_VENTAS -> {
 
                 System.out.println("- Administrar ordenes");
                 System.out.println("- Procesar y confirmar pagos");
@@ -149,93 +113,81 @@ public class MenuRol {
                 System.out.println("- Consultar envios");
                 System.out.println("- Consultar seguimiento");
                 System.out.println("- Confirmar entregas digitales");
-                System.out.println("- Gestionar reclamos");
-                System.out.println("- Gestionar devoluciones");
+                System.out.println("- Gestionar reclamos y devoluciones");
+                System.out.println("- Consultar calificaciones");
+            }
 
-                break;
-
-            case RESPONSABLE_LOGISTICA:
+            case RESPONSABLE_LOGISTICA -> {
 
                 System.out.println("- Registrar envios");
                 System.out.println("- Consultar envios");
                 System.out.println("- Gestionar estados de entrega");
                 System.out.println("- Consultar seguimiento");
                 System.out.println("- Confirmar pagos contra entrega");
-
-                break;
+            }
         }
     }
 
-    // LISTAR USUARIOS POR ROL
-
     private void listarUsuariosPorRol(Usuario administrador)
-            throws PermisoDenegadoException,
-                   DatosInvalidosException {
-
-        List<Usuario> usuarios =
-                usuarioServicio.listar(administrador);
-
-        System.out.println("\n=== SELECCIONAR ROL ===");
+            throws Exception {
 
         Rol rol = entrada.elegir(Rol.values());
 
-        List<Usuario> resultado = usuarios.stream()
-                .filter(usuario -> usuario.getRol() == rol)
-                .toList();
+        List<Usuario> usuarios =
+                usuarioServicio.listar(administrador)
+                        .stream()
+                        .filter(u -> u.getRol() == rol)
+                        .toList();
 
-        System.out.println("\n=== USUARIOS CON ROL " + rol + " ===");
-
-        entrada.mostrar(resultado);
+        entrada.mostrar(usuarios);
 
         System.out.println(
-                "Cantidad de usuarios: " + resultado.size());
+                "Cantidad de usuarios: " + usuarios.size());
     }
 
-    // CAMBIAR ROL DE UN USUARIO
-
     private void cambiarRol(Usuario administrador)
-            throws DatosInvalidosException,
-                   UsuarioNoEncontradoException,
-                   UsuarioDuplicadoException,
-                   PermisoDenegadoException {
-
-        System.out.println("\n=== LISTADO DE USUARIOS ===");
+            throws Exception {
 
         entrada.mostrar(
                 usuarioServicio.listar(administrador));
 
-        int id = entrada.entero("ID del usuario: ");
+        Usuario usuario = entrada.campo(() -> {
 
-        Usuario usuario = usuarioServicio.buscarPorId(
-                administrador, id);
+            int id = entrada.enteroPositivo(
+                    "ID del usuario: ");
 
-        if (usuario.getId() == administrador.getId()) {
+            Usuario encontrado = usuarioServicio.buscarPorId(
+                    administrador, id);
 
-            throw new PermisoDenegadoException(
-                    "No puede modificar su propio rol");
-        }
+            if (encontrado.getId() == administrador.getId()) {
 
-        System.out.println("\nUsuario: " +
-                usuario.getNombre() + " " +
-                usuario.getApellido());
+                throw new DatosInvalidosException(
+                        "No puede modificar su propio rol.");
+            }
 
-        System.out.println("Rol actual: " +
-                usuario.getRol());
+            return encontrado;
+        });
 
-        System.out.println("\n=== SELECCIONAR NUEVO ROL ===");
+        System.out.println(usuario);
+        System.out.println("Rol actual: " + usuario.getRol());
 
-        Rol nuevoRol = entrada.elegir(Rol.values());
+        Rol nuevoRol = entrada.campo(() -> {
 
-        if (usuario.getRol() == nuevoRol) {
+            Rol seleccionado = entrada.elegir(Rol.values());
 
-            throw new DatosInvalidosException(
-                    "El usuario ya tiene ese rol asignado");
-        }
+            if (seleccionado == usuario.getRol()) {
+
+                throw new DatosInvalidosException(
+                        "El usuario ya tiene ese rol asignado.");
+            }
+
+            return seleccionado;
+        });
 
         if (!entrada.confirmar(
                 "Confirma el cambio de rol? (S/N): ")) {
 
-            System.out.println("Operacion cancelada");
+            System.out.println("Operacion cancelada.");
             return;
         }
 
@@ -248,10 +200,7 @@ public class MenuRol {
                 null,
                 nuevoRol);
 
-        System.out.println(
-                "\nRol actualizado correctamente");
-
-        System.out.println(
-                "Nuevo rol: " + nuevoRol);
+        System.out.println("Rol actualizado correctamente.");
+        System.out.println("Nuevo rol: " + nuevoRol);
     }
 }

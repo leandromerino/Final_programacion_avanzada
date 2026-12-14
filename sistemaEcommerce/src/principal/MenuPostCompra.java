@@ -11,18 +11,16 @@ import servicios.PostCompraServicio;
 
 public class MenuPostCompra {
 
-    private final EntradaConsola entrada;
+    private final ValidacionMenu entrada;
     private final PostCompraServicio postCompraServicio;
 
     public MenuPostCompra(
             Scanner scanner,
             PostCompraServicio postCompraServicio) {
 
-        this.entrada = new EntradaConsola(scanner);
+        this.entrada = new ValidacionMenu(scanner);
         this.postCompraServicio = postCompraServicio;
     }
-
-    // MENU POST COMPRA
 
     public void iniciar(Usuario usuario) {
 
@@ -35,7 +33,7 @@ public class MenuPostCompra {
         if (!cliente && !operador) {
 
             System.out.println(
-                    "No tiene permisos para ingresar");
+                    "Error: No tiene permisos para ingresar.");
 
             return;
         }
@@ -76,79 +74,39 @@ public class MenuPostCompra {
             }
 
             System.out.println("8. Consultar calificaciones");
-
             System.out.println("0. Volver");
 
-            opcion = entrada.entero(
-                    "Seleccione una opcion: ");
+            opcion = cliente
+                    ? entrada.opcion(0, 1, 2, 4, 5, 7, 8)
+                    : entrada.opcion(0, 2, 3, 5, 6, 8);
 
-            try {
+            switch (opcion) {
 
-                switch (opcion) {
+                case 1 -> entrada.ejecutar(
+                        () -> registrarReclamo(usuario));
 
-                    case 1:
+                case 2 -> entrada.ejecutar(
+                        () -> entrada.mostrar(
+                                postCompraServicio.listarReclamos(usuario)));
 
-                        validarPermiso(cliente);
+                case 3 -> entrada.ejecutar(
+                        () -> gestionarReclamo(usuario));
 
-                        registrarReclamo(usuario);
-                        break;
+                case 4 -> entrada.ejecutar(
+                        () -> registrarDevolucion(usuario));
 
-                    case 2:
+                case 5 -> entrada.ejecutar(
+                        () -> entrada.mostrar(
+                                postCompraServicio.listarDevoluciones(usuario)));
 
-                        listarReclamos(usuario);
-                        break;
+                case 6 -> entrada.ejecutar(
+                        () -> gestionarDevolucion(usuario));
 
-                    case 3:
+                case 7 -> entrada.ejecutar(
+                        () -> calificarProducto(usuario));
 
-                        validarPermiso(operador);
-
-                        gestionarReclamo(usuario);
-                        break;
-
-                    case 4:
-
-                        validarPermiso(cliente);
-
-                        registrarDevolucion(usuario);
-                        break;
-
-                    case 5:
-
-                        listarDevoluciones(usuario);
-                        break;
-
-                    case 6:
-
-                        validarPermiso(operador);
-
-                        gestionarDevolucion(usuario);
-                        break;
-
-                    case 7:
-
-                        validarPermiso(cliente);
-
-                        calificarProducto(usuario);
-                        break;
-
-                    case 8:
-
-                        consultarCalificaciones(usuario);
-                        break;
-
-                    case 0:
-                        break;
-
-                    default:
-                        System.out.println("Opcion invalida");
-                }
-
-            } catch (DatosInvalidosException |
-                     OrdenNoEncontradaException |
-                     PermisoDenegadoException |
-                     IllegalStateException e) {
-
-                System.out.println("Error: " + e.getMessage());
+                case 8 -> entrada.ejecutar(
+                        () -> consultarCalificaciones(usuario));
             }
 
         } while (opcion != 0);
@@ -157,98 +115,115 @@ public class MenuPostCompra {
     // REGISTRAR RECLAMO
 
     private void registrarReclamo(Usuario cliente)
-            throws DatosInvalidosException,
-                   OrdenNoEncontradaException,
-                   PermisoDenegadoException {
+            throws Exception {
 
-        String orden = entrada.texto(
-                "Numero de orden: ");
+        String orden = entrada.textoObligatorio(
+                "Numero de orden: ", "numero de orden");
 
-        String motivo = entrada.texto(
-                "Motivo del reclamo: ");
+        String motivo = entrada.textoObligatorio(
+                "Motivo del reclamo: ", "motivo");
 
         Reclamo reclamo =
                 postCompraServicio.registrarReclamo(
                         cliente, orden, motivo);
 
-        System.out.println(
-                "Reclamo registrado correctamente");
+        System.out.println("Reclamo registrado correctamente.");
 
         System.out.println(reclamo);
-    }
-
-    // LISTAR RECLAMOS
-
-    private void listarReclamos(Usuario usuario)
-            throws DatosInvalidosException,
-                   OrdenNoEncontradaException,
-                   PermisoDenegadoException {
-
-        System.out.println("\n=== RECLAMOS ===");
-
-        entrada.mostrar(
-                postCompraServicio.listarReclamos(usuario));
     }
 
     // GESTIONAR RECLAMO
 
     private void gestionarReclamo(Usuario operador)
-            throws DatosInvalidosException,
-                   OrdenNoEncontradaException,
-                   PermisoDenegadoException {
+            throws Exception {
 
-        listarReclamos(operador);
+        List<Reclamo> reclamos =
+                postCompraServicio.listarReclamos(operador);
 
-        String numero = entrada.texto(
-                "Numero de reclamo: ");
+        List<Reclamo> pendientes = reclamos.stream()
+                .filter(r -> r.estado() == EstadoReclamo.ABIERTO ||
+                             r.estado() == EstadoReclamo.EN_REVISION)
+                .toList();
 
-        EstadoReclamo[] estados = {
-                EstadoReclamo.EN_REVISION,
-                EstadoReclamo.RESUELTO,
-                EstadoReclamo.RECHAZADO
+        if (pendientes.isEmpty()) {
+
+            System.out.println(
+                    "No hay reclamos pendientes de gestion.");
+
+            return;
+        }
+
+        entrada.mostrar(pendientes);
+
+        Reclamo reclamo = entrada.campo(() -> {
+
+            String numero = entrada.textoObligatorio(
+                    "Numero de reclamo: ", "numero de reclamo");
+
+            return pendientes.stream()
+                    .filter(r -> r.numero().equalsIgnoreCase(numero))
+                    .findFirst()
+                    .orElseThrow(() -> new DatosInvalidosException(
+                            "El reclamo no existe o ya fue finalizado."));
+        });
+
+        System.out.println("Estado actual: " +
+                reclamo.estado());
+
+        EstadoReclamo[] estados = switch (reclamo.estado()) {
+
+            case ABIERTO -> new EstadoReclamo[] {
+                    EstadoReclamo.EN_REVISION
+            };
+
+            case EN_REVISION -> new EstadoReclamo[] {
+                    EstadoReclamo.RESUELTO,
+                    EstadoReclamo.RECHAZADO
+            };
+
+            default -> new EstadoReclamo[0];
         };
 
-        EstadoReclamo nuevoEstado =
-                entrada.elegir(estados);
+        EstadoReclamo nuevoEstado = entrada.elegir(estados);
 
         if (!entrada.confirmar(
                 "Confirma el cambio de estado? (S/N): ")) {
 
-            System.out.println("Operacion cancelada");
+            System.out.println("Operacion cancelada.");
             return;
         }
 
         postCompraServicio.actualizarReclamo(
-                operador, numero, nuevoEstado);
+                operador, reclamo.numero(), nuevoEstado);
 
         System.out.println(
-                "Reclamo actualizado correctamente");
+                "Reclamo actualizado correctamente.");
+
+        System.out.println("Nuevo estado: " + nuevoEstado);
     }
 
     // REGISTRAR DEVOLUCION
 
     private void registrarDevolucion(Usuario cliente)
-            throws DatosInvalidosException,
-                   OrdenNoEncontradaException,
-                   PermisoDenegadoException {
+            throws Exception {
 
-        String orden = entrada.texto(
-                "Numero de orden: ");
+        String orden = entrada.textoObligatorio(
+                "Numero de orden: ", "numero de orden");
 
-        String producto = entrada.texto(
-                "Codigo de producto: ");
+        String producto = entrada.textoObligatorio(
+                "Codigo del producto: ", "codigo de producto");
 
-        String motivo = entrada.texto(
-                "Motivo de la devolucion: ");
+        String motivo = entrada.textoObligatorio(
+                "Motivo de la devolucion: ", "motivo");
 
         System.out.println(
-                "Se solicitara devolver todas las unidades " +
-                "del producto dentro de la orden");
+                "Se devolveran todas las unidades de este " +
+                "producto incluidas en la orden.");
 
         if (!entrada.confirmar(
-                "Confirma la solicitud? (S/N): ")) {
+                "Confirma la solicitud de devolucion? (S/N): ")) {
 
-            System.out.println("Operacion cancelada");
+            System.out.println("Operacion cancelada.");
             return;
         }
 
@@ -257,42 +232,63 @@ public class MenuPostCompra {
                         cliente, orden, producto, motivo);
 
         System.out.println(
-                "Devolucion registrada correctamente");
+                "Devolucion registrada correctamente.");
 
         System.out.println(devolucion);
-    }
-
-    // LISTAR DEVOLUCIONES
-
-    private void listarDevoluciones(Usuario usuario)
-            throws DatosInvalidosException,
-                   OrdenNoEncontradaException,
-                   PermisoDenegadoException {
-
-        System.out.println("\n=== DEVOLUCIONES ===");
-
-        entrada.mostrar(
-                postCompraServicio.listarDevoluciones(
-                        usuario));
     }
 
     // GESTIONAR DEVOLUCION
 
     private void gestionarDevolucion(Usuario operador)
-            throws DatosInvalidosException,
-                   OrdenNoEncontradaException,
-                   PermisoDenegadoException {
+            throws Exception {
 
-        listarDevoluciones(operador);
+        List<Devolucion> devoluciones =
+                postCompraServicio.listarDevoluciones(operador);
 
-        String numero = entrada.texto(
-                "Numero de devolucion: ");
+        List<Devolucion> pendientes = devoluciones.stream()
+                .filter(d -> d.estado() == EstadoDevolucion.SOLICITADA ||
+                             d.estado() == EstadoDevolucion.EN_REVISION)
+                .toList();
 
-        EstadoDevolucion[] estados = {
-                EstadoDevolucion.EN_REVISION,
-                EstadoDevolucion.APROBADA,
-                EstadoDevolucion.RECHAZADA
-        };
+        if (pendientes.isEmpty()) {
+
+            System.out.println(
+                    "No hay devoluciones pendientes de gestion.");
+
+            return;
+        }
+
+        entrada.mostrar(pendientes);
+
+        Devolucion devolucion = entrada.campo(() -> {
+
+            String numero = entrada.textoObligatorio(
+                    "Numero de devolucion: ", "numero de devolucion");
+
+            return pendientes.stream()
+                    .filter(d -> d.numero().equalsIgnoreCase(numero))
+                    .findFirst()
+                    .orElseThrow(() -> new DatosInvalidosException(
+                            "La devolucion no existe o ya fue finalizada."));
+        });
+
+        System.out.println("Estado actual: " +
+                devolucion.estado());
+
+        EstadoDevolucion[] estados =
+                switch (devolucion.estado()) {
+
+                    case SOLICITADA -> new EstadoDevolucion[] {
+                            EstadoDevolucion.EN_REVISION
+                    };
+
+                    case EN_REVISION -> new EstadoDevolucion[] {
+                            EstadoDevolucion.APROBADA,
+                            EstadoDevolucion.RECHAZADA
+                    };
+
+                    default -> new EstadoDevolucion[0];
+                };
 
         EstadoDevolucion nuevoEstado =
                 entrada.elegir(estados);
@@ -300,45 +296,52 @@ public class MenuPostCompra {
         if (nuevoEstado == EstadoDevolucion.APROBADA) {
 
             System.out.println(
-                    "La aprobacion restituira el stock. " +
-                    "Verifique la recepcion del producto");
+                    "La aprobacion restituira el stock.");
+
+            if (!entrada.confirmar(
+                    "El producto fue recibido y puede volver al stock? (S/N): ")) {
+
+                System.out.println(
+                        "No se aprobo la devolucion.");
+
+                return;
+            }
         }
 
         if (!entrada.confirmar(
                 "Confirma el cambio de estado? (S/N): ")) {
 
-            System.out.println("Operacion cancelada");
+            System.out.println("Operacion cancelada.");
             return;
         }
 
         postCompraServicio.actualizarDevolucion(
-                operador, numero, nuevoEstado);
+                operador, devolucion.numero(), nuevoEstado);
 
         System.out.println(
-                "Devolucion actualizada correctamente");
+                "Devolucion actualizada correctamente.");
+
+        System.out.println("Nuevo estado: " + nuevoEstado);
 
         if (nuevoEstado == EstadoDevolucion.APROBADA) {
 
-            System.out.println(
-                    "Stock restituido correctamente");
+            System.out.println("Stock restituido correctamente.");
         }
     }
 
     // CALIFICAR PRODUCTO
 
     private void calificarProducto(Usuario cliente)
-            throws DatosInvalidosException,
-                   OrdenNoEncontradaException,
-                   PermisoDenegadoException {
+            throws Exception {
 
-        String producto = entrada.texto(
-                "Codigo de producto: ");
+        String producto = entrada.textoObligatorio(
+                "Codigo del producto: ", "codigo de producto");
 
-        int puntuacion = entrada.entero(
-                "Puntuacion del 1 al 5: ");
+        int puntuacion = entrada.enteroEnRango(
+                "Puntuacion del 1 al 5: ", 1, 5);
 
         String comentario = entrada.texto(
-                "Comentario: ");
+                "Comentario (opcional): ");
 
         Calificacion calificacion =
                 postCompraServicio.calificarProducto(
@@ -348,7 +351,7 @@ public class MenuPostCompra {
                         comentario);
 
         System.out.println(
-                "Calificacion guardada correctamente");
+                "Calificacion registrada correctamente.");
 
         System.out.println(calificacion);
     }
@@ -356,12 +359,10 @@ public class MenuPostCompra {
     // CONSULTAR CALIFICACIONES
 
     private void consultarCalificaciones(Usuario usuario)
-            throws DatosInvalidosException,
-                   OrdenNoEncontradaException,
-                   PermisoDenegadoException {
+            throws Exception {
 
-        String producto = entrada.texto(
-                "Codigo de producto: ");
+        String producto = entrada.textoObligatorio(
+                "Codigo del producto: ", "codigo de producto");
 
         List<Calificacion> calificaciones =
                 postCompraServicio.consultarCalificaciones(
@@ -370,12 +371,10 @@ public class MenuPostCompra {
         if (calificaciones.isEmpty()) {
 
             System.out.println(
-                    "No hay calificaciones para este producto");
+                    "No hay calificaciones para ese codigo de producto.");
 
             return;
         }
-
-        System.out.println("\n=== CALIFICACIONES ===");
 
         entrada.mostrar(calificaciones);
 
@@ -384,24 +383,10 @@ public class MenuPostCompra {
                 .average()
                 .orElse(0);
 
-        System.out.println(
-                "Cantidad de valoraciones: " +
+        System.out.println("Cantidad de valoraciones: " +
                 calificaciones.size());
 
         System.out.printf(
-                "Puntuacion promedio: %.2f/5%n",
-                promedio);
-    }
-
-    // VALIDAR PERMISO
-
-    private void validarPermiso(boolean permitido)
-            throws PermisoDenegadoException {
-
-        if (!permitido) {
-
-            throw new PermisoDenegadoException(
-                    "No tiene permisos para esta operacion");
-        }
+                "Puntuacion promedio: %.2f/5%n", promedio);
     }
 }

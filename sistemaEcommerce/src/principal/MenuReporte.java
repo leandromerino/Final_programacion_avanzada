@@ -8,21 +8,18 @@ import clases.Usuario;
 
 import enums.TipoReporte;
 
-import excepciones.DatosInvalidosException;
-import excepciones.PermisoDenegadoException;
-
 import servicios.ReporteServicio;
 
 public class MenuReporte {
 
-    private final EntradaConsola entrada;
+    private final ValidacionMenu entrada;
     private final ReporteServicio reporteServicio;
 
     public MenuReporte(
             Scanner scanner,
             ReporteServicio reporteServicio) {
 
-        this.entrada = new EntradaConsola(scanner);
+        this.entrada = new ValidacionMenu(scanner);
         this.reporteServicio = reporteServicio;
     }
 
@@ -47,36 +44,23 @@ public class MenuReporte {
 
             System.out.println("0. Volver");
 
-            opcion = entrada.entero(
-                    "Seleccione un reporte: ");
+            opcion = entrada.enteroEnRango(
+                    "Seleccione un reporte: ",
+                    0,
+                    reportes.length);
 
-            if (opcion == 0) {
-
-                break;
-            }
-
-            try {
-
-                if (opcion < 1 ||
-                        opcion > reportes.length) {
-
-                    throw new DatosInvalidosException(
-                            "Opcion invalida");
-                }
+            if (opcion != 0) {
 
                 TipoReporte tipo = reportes[opcion - 1];
 
-                Reporte reporte =
-                        reporteServicio.generarReporte(
-                                administrador, tipo);
+                entrada.ejecutar(() -> {
 
-                mostrarReporte(reporte);
+                    Reporte reporte =
+                            reporteServicio.generarReporte(
+                                    administrador, tipo);
 
-            } catch (DatosInvalidosException |
-                     PermisoDenegadoException |
-                     IllegalStateException e) {
-
-                System.out.println("Error: " + e.getMessage());
+                    mostrarReporte(reporte);
+                });
             }
 
         } while (opcion != 0);
@@ -87,12 +71,15 @@ public class MenuReporte {
     private void mostrarReporte(Reporte reporte) {
 
         System.out.println(
-                "\n=== " + reporte.titulo().toUpperCase() +
+                "\n=== " +
+                reporte.titulo().toUpperCase() +
                 " ===");
 
         if (reporte.estaVacio()) {
 
-            System.out.println("No hay registros");
+            System.out.println(
+                    "No hay registros disponibles para este reporte.");
+
             return;
         }
 
@@ -142,6 +129,9 @@ public class MenuReporte {
         System.out.println(
                 "\nRegistros del reporte: " +
                 reporte.cantidadRegistros());
+
+        System.out.println(
+                "Reporte generado correctamente.");
     }
 
     // IMPRIMIR FILA

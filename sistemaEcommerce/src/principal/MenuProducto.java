@@ -1,35 +1,25 @@
 package principal;
 
-import java.util.List;
 import java.util.Scanner;
 
-import clases.Categoria;
-import clases.Producto;
-import clases.Usuario;
-
-import enums.TipoProducto;
-import enums.EstadoCategoria;
-
+import clases.*;
+import enums.*;
+import excepciones.*;
 import servicios.ProductoServicio;
 import servicios.CategoriaServicio;
 
-import excepciones.ProductoDuplicadoException;
-import excepciones.ProductoNoEncontradoException;
-import excepciones.CategoriaNoEncontradaException;
-import excepciones.DatosInvalidosException;
-import excepciones.PermisoDenegadoException;
-
 public class MenuProducto {
 
-    private final Scanner scanner;
+    private final ValidacionMenu entrada;
     private final ProductoServicio productoServicio;
     private final CategoriaServicio categoriaServicio;
 
-    public MenuProducto(Scanner scanner,
-                        ProductoServicio productoServicio,
-                        CategoriaServicio categoriaServicio) {
+    public MenuProducto(
+            Scanner scanner,
+            ProductoServicio productoServicio,
+            CategoriaServicio categoriaServicio) {
 
-        this.scanner = scanner;
+        this.entrada = new ValidacionMenu(scanner);
         this.productoServicio = productoServicio;
         this.categoriaServicio = categoriaServicio;
     }
@@ -47,76 +37,51 @@ public class MenuProducto {
             System.out.println("2. Modificar producto");
             System.out.println("3. Buscar producto");
             System.out.println("4. Listar productos");
-            System.out.println("5. Listar productos por categoria");
+            System.out.println("5. Listar por categoria");
             System.out.println("6. Activar producto");
             System.out.println("7. Desactivar producto");
             System.out.println("8. Suspender producto");
             System.out.println("9. Aplicar descuento");
             System.out.println("0. Volver");
 
-            opcion = leerEntero("Seleccione una opcion: ");
+            opcion = entrada.opcion(
+                    0, 1, 2, 3, 4, 5, 6, 7, 8, 9);
 
-            try {
+            switch (opcion) {
 
-                switch (opcion) {
+                case 1 -> entrada.ejecutar(
+                        () -> registrarProducto(administrador));
 
-                    case 1:
-                        registrarProducto(administrador);
-                        break;
+                case 2 -> entrada.ejecutar(
+                        () -> modificarProducto(administrador));
 
-                    case 2:
-                        modificarProducto(administrador);
-                        break;
+                case 3 -> entrada.ejecutar(
+                        () -> buscarProducto(administrador));
 
-                    case 3:
-                        buscarProducto(administrador);
-                        break;
+                case 4 -> entrada.ejecutar(
+                        () -> entrada.mostrar(
+                                productoServicio.listar(administrador)));
 
-                    case 4:
-                        listarProductos(administrador);
-                        break;
+                case 5 -> entrada.ejecutar(
+                        () -> listarPorCategoria(administrador));
 
-                    case 5:
-                        listarPorCategoria(administrador);
-                        break;
+                case 6 -> entrada.ejecutar(
+                        () -> cambiarEstado(administrador, 6));
 
-                    case 6:
-                        activarProducto(administrador);
-                        break;
+                case 7 -> entrada.ejecutar(
+                        () -> cambiarEstado(administrador, 7));
 
-                    case 7:
-                        desactivarProducto(administrador);
-                        break;
+                case 8 -> entrada.ejecutar(
+                        () -> cambiarEstado(administrador, 8));
 
-                    case 8:
-                        suspenderProducto(administrador);
-                        break;
-
-                    case 9:
-                        aplicarDescuento(administrador);
-                        break;
-
-                    case 0:
-                        break;
-
-                    default:
-                        System.out.println("Opcion invalida");
-                }
-
-            } catch (DatosInvalidosException |
-                     ProductoDuplicadoException |
-                     ProductoNoEncontradoException |
-                     CategoriaNoEncontradaException |
-                     PermisoDenegadoException |
-                     IllegalStateException e) {
-
-                System.out.println("Error: " + e.getMessage());
+                case 9 -> entrada.ejecutar(
+                        () -> aplicarDescuento(administrador));
             }
 
         } while (opcion != 0);
     }
 
-    // MENU CONSULTA DEL CLIENTE
+    // MENU CONSULTA CLIENTE
 
     public void iniciarConsulta(Usuario cliente) {
 
@@ -124,44 +89,25 @@ public class MenuProducto {
 
         do {
 
-            System.out.println("\n=== CATALOGO DE PRODUCTOS ===");
+            System.out.println("\n=== CONSULTAR PRODUCTOS ===");
             System.out.println("1. Listar productos disponibles");
             System.out.println("2. Buscar producto");
-            System.out.println("3. Listar productos por categoria");
+            System.out.println("3. Listar por categoria");
             System.out.println("0. Volver");
 
-            opcion = leerEntero("Seleccione una opcion: ");
+            opcion = entrada.opcion(0, 1, 2, 3);
 
-            try {
+            switch (opcion) {
 
-                switch (opcion) {
+                case 1 -> entrada.ejecutar(
+                        () -> entrada.mostrar(
+                                productoServicio.listar(cliente)));
 
-                    case 1:
-                        listarProductos(cliente);
-                        break;
+                case 2 -> entrada.ejecutar(
+                        () -> buscarProducto(cliente));
 
-                    case 2:
-                        buscarProducto(cliente);
-                        break;
-
-                    case 3:
-                        listarPorCategoria(cliente);
-                        break;
-
-                    case 0:
-                        break;
-
-                    default:
-                        System.out.println("Opcion invalida");
-                }
-
-            } catch (DatosInvalidosException |
-                     ProductoNoEncontradoException |
-                     CategoriaNoEncontradaException |
-                     PermisoDenegadoException |
-                     IllegalStateException e) {
-
-                System.out.println("Error: " + e.getMessage());
+                case 3 -> entrada.ejecutar(
+                        () -> listarPorCategoria(cliente));
             }
 
         } while (opcion != 0);
@@ -170,320 +116,307 @@ public class MenuProducto {
     // REGISTRAR PRODUCTO
 
     private void registrarProducto(Usuario administrador)
-            throws DatosInvalidosException,
-                   ProductoDuplicadoException,
-                   CategoriaNoEncontradaException,
-                   PermisoDenegadoException {
+            throws Exception {
 
-        String codigo = leerTexto("Codigo: ");
-        String nombre = leerTexto("Nombre: ");
-        String descripcion = leerTexto("Descripcion: ");
+        System.out.println("\n=== REGISTRAR PRODUCTO ===");
 
-        double precio = leerDecimal("Precio: ");
+        String codigo = entrada.campo(() -> {
 
-        TipoProducto tipo = seleccionarTipo();
+            String valor = entrada.textoObligatorio(
+                    "Codigo: ", "codigo");
 
-        int idCategoria = seleccionarCategoria(administrador);
+            boolean existe = productoServicio
+                    .listar(administrador)
+                    .stream()
+                    .anyMatch(p ->
+                            p.getCodigo().equalsIgnoreCase(valor));
 
-        int stock = leerEntero("Stock inicial: ");
+            if (existe) {
 
-        double peso = 0;
+                throw new ProductoDuplicadoException(
+                        "Ya existe un producto con el codigo " +
+                        valor + ".");
+            }
 
-        if (tipo != TipoProducto.DIGITAL) {
-            peso = leerDecimal("Peso en kg: ");
+            return valor;
+        });
+
+        String nombre = entrada.textoObligatorio(
+                "Nombre: ", "nombre");
+
+        String descripcion = entrada.textoObligatorio(
+                "Descripcion: ", "descripcion");
+
+        double precio = entrada.decimalPositivo(
+                "Precio: $");
+
+        int idCategoria = seleccionarCategoria(
+                administrador);
+
+        int stock = entrada.enteroNoNegativo(
+                "Stock inicial: ");
+
+        System.out.println("\n=== TIPO DE PRODUCTO ===");
+
+        TipoProducto tipo = entrada.elegir(
+                TipoProducto.values());
+
+        double peso = tipo == TipoProducto.DIGITAL
+                ? 0
+                : entrada.decimalNoNegativo(
+                        "Peso en kg: ");
+
+        if (tipo == TipoProducto.DIGITAL) {
+
+            System.out.println(
+                    "El producto digital no requiere peso.");
         }
 
-        Producto producto = productoServicio.registrar(
-                administrador, codigo, nombre, descripcion,
-                precio, idCategoria, stock, peso, tipo);
+        if (!entrada.confirmar(
+                "Confirma el registro? (S/N): ")) {
 
-        System.out.println("Producto registrado correctamente");
-        System.out.println(producto.mostrarInformacion());
+            System.out.println("Operacion cancelada.");
+            return;
+        }
+
+        productoServicio.registrar(
+                administrador,
+                codigo,
+                nombre,
+                descripcion,
+                precio,
+                idCategoria,
+                stock,
+                peso,
+                tipo);
+
+        System.out.println(
+                "Producto registrado correctamente.");
     }
 
     // MODIFICAR PRODUCTO
 
     private void modificarProducto(Usuario administrador)
-            throws ProductoNoEncontradoException,
-                   CategoriaNoEncontradaException,
-                   DatosInvalidosException,
-                   PermisoDenegadoException {
+            throws Exception {
 
-        String codigo = leerTexto("Codigo del producto: ");
-
-        Producto producto = productoServicio.buscarPorCodigo(
-                administrador, codigo);
+        Producto producto = seleccionarProducto(
+                administrador);
 
         System.out.println(producto.mostrarInformacion());
 
-        String nombre = leerTexto("Nuevo nombre: ");
-        String descripcion = leerTexto("Nueva descripcion: ");
+        String nombre = entrada.textoObligatorio(
+                "Nuevo nombre: ", "nombre");
 
-        double precio = leerDecimal("Nuevo precio: ");
+        String descripcion = entrada.textoObligatorio(
+                "Nueva descripcion: ", "descripcion");
 
-        int idCategoria = seleccionarCategoria(administrador);
+        double precio = entrada.decimalPositivo(
+                "Nuevo precio: $");
 
-        double peso = 0;
+        int idCategoria = seleccionarCategoria(
+                administrador);
 
-        if (producto.getTipo() != TipoProducto.DIGITAL) {
-            peso = leerDecimal("Nuevo peso en kg: ");
-        }
+        double peso = producto.getTipo() == TipoProducto.DIGITAL
+                ? 0
+                : entrada.decimalNoNegativo(
+                        "Nuevo peso en kg: ");
 
         productoServicio.modificar(
-                administrador, codigo, nombre,
-                descripcion, precio, idCategoria, peso);
+                administrador,
+                producto.getCodigo(),
+                nombre,
+                descripcion,
+                precio,
+                idCategoria,
+                peso);
 
-        System.out.println("Producto modificado correctamente");
+        System.out.println(
+                "Producto modificado correctamente.");
+    }
+
+    // SELECCIONAR PRODUCTO EXISTENTE
+
+    private Producto seleccionarProducto(Usuario usuario)
+            throws Exception {
+
+        return entrada.campo(() -> {
+
+            String codigo = entrada.textoObligatorio(
+                    "Codigo del producto: ", "codigo");
+
+            Producto producto = productoServicio.buscarPorCodigo(
+                    usuario, codigo);
+
+            if (producto == null) {
+
+                throw new ProductoNoEncontradoException(
+                        "No existe un producto con el codigo " +
+                        codigo + ".");
+            }
+
+            return producto;
+        });
+    }
+
+    // SELECCIONAR CATEGORIA ACTIVA
+
+    private int seleccionarCategoria(Usuario administrador)
+            throws Exception {
+
+        var categorias = categoriaServicio
+                .listar(administrador)
+                .stream()
+                .filter(c -> c.getEstado() == EstadoCategoria.ACTIVA)
+                .toList();
+
+        if (categorias.isEmpty()) {
+
+            throw new DatosInvalidosException(
+                    "No hay categorias activas. " +
+                    "Debe registrar o activar una categoria.");
+        }
+
+        System.out.println("\n=== CATEGORIAS DISPONIBLES ===");
+
+        entrada.mostrar(categorias);
+
+        return entrada.campo(() -> {
+
+            int id = entrada.enteroPositivo(
+                    "ID de la categoria: ");
+
+            Categoria categoria =
+                    categoriaServicio.buscarPorId(administrador, id);
+
+            if (categoria == null) {
+
+                throw new CategoriaNoEncontradaException(
+                        "La categoria ingresada no existe.");
+            }
+
+            if (categoria.getEstado() != EstadoCategoria.ACTIVA) {
+
+                throw new DatosInvalidosException(
+                        "La categoria seleccionada no esta activa.");
+            }
+
+            return categoria.getId();
+        });
     }
 
     // BUSCAR PRODUCTO
 
     private void buscarProducto(Usuario usuario)
-            throws ProductoNoEncontradoException,
-                   DatosInvalidosException,
-                   PermisoDenegadoException {
+            throws Exception {
 
-        String codigo = leerTexto("Codigo del producto: ");
-
-        Producto producto = productoServicio.buscarPorCodigo(
-                usuario, codigo);
+        Producto producto = seleccionarProducto(usuario);
 
         System.out.println(producto.mostrarInformacion());
     }
 
-    // LISTAR PRODUCTOS
-
-    private void listarProductos(Usuario usuario)
-            throws PermisoDenegadoException {
-
-        System.out.println("\n=== LISTADO DE PRODUCTOS ===");
-
-        List<Producto> productos = productoServicio.listar(usuario);
-
-        mostrarProductos(productos);
-    }
-
-    // LISTAR PRODUCTOS POR CATEGORIA
+    // LISTAR POR CATEGORIA
 
     private void listarPorCategoria(Usuario usuario)
-            throws CategoriaNoEncontradaException,
-                   PermisoDenegadoException {
+            throws Exception {
 
-        System.out.println("\n=== CATEGORIAS DEL CATALOGO ===");
+        if (usuario.getRol() == Rol.ADMINISTRADOR) {
 
-        List<Producto> productos = productoServicio.listar(usuario);
+            entrada.mostrar(
+                    categoriaServicio.listar(usuario));
+        }
 
-        if (productos.isEmpty()) {
+        int id = entrada.campo(() -> {
 
-            System.out.println("No hay productos disponibles");
+            int valor = entrada.enteroPositivo(
+                    "ID de la categoria: ");
+
+            productoServicio.listarPorCategoria(usuario, valor);
+
+            return valor;
+        });
+
+        entrada.mostrar(
+                productoServicio.listarPorCategoria(usuario, id));
+    }
+
+    // CAMBIAR ESTADO
+
+    private void cambiarEstado(
+            Usuario administrador, int operacion)
+            throws Exception {
+
+        Producto producto = seleccionarProducto(
+                administrador);
+
+        System.out.println("Estado actual: " +
+                producto.getEstado());
+
+        if (operacion == 6 && producto.getStock() <= 0) {
+
+            throw new DatosInvalidosException(
+                    "No puede activar un producto sin stock. " +
+                    "Primero debe ingresar stock desde Inventario.");
+        }
+
+        if (operacion == 6 &&
+                producto.getEstado() == EstadoProducto.ACTIVO ||
+            operacion == 7 &&
+                producto.getEstado() == EstadoProducto.INACTIVO ||
+            operacion == 8 &&
+                producto.getEstado() == EstadoProducto.SUSPENDIDO) {
+
+            throw new DatosInvalidosException(
+                    "El producto ya se encuentra en ese estado.");
+        }
+
+        if (!entrada.confirmar(
+                "Confirma el cambio de estado? (S/N): ")) {
+
+            System.out.println("Operacion cancelada.");
             return;
         }
 
-        java.util.HashSet<Integer> categoriasMostradas =
-                new java.util.HashSet<>();
+        switch (operacion) {
 
-        for (Producto producto : productos) {
+            case 6 -> productoServicio.activar(
+                    administrador, producto.getCodigo());
 
-            Categoria categoria = producto.getCategoria();
+            case 7 -> productoServicio.desactivar(
+                    administrador, producto.getCodigo());
 
-            if (categoriasMostradas.add(categoria.getId())) {
-
-                System.out.println(categoria.getId() + ". " +
-                        categoria.getNombre());
-            }
+            case 8 -> productoServicio.suspender(
+                    administrador, producto.getCodigo());
         }
 
-        int idCategoria = leerEntero("ID de la categoria: ");
-
-        mostrarProductos(
-                productoServicio.listarPorCategoria(
-                        usuario, idCategoria));
-    }
-
-    // MOSTRAR PRODUCTOS
-
-    private void mostrarProductos(List<Producto> productos) {
-
-        if (productos.isEmpty()) {
-
-            System.out.println("No hay productos para mostrar");
-            return;
-        }
-
-        for (Producto producto : productos) {
-
-            System.out.println(producto.mostrarInformacion());
-        }
-    }
-
-    // ACTIVAR PRODUCTO
-
-    private void activarProducto(Usuario administrador)
-            throws ProductoNoEncontradoException,
-                   CategoriaNoEncontradaException,
-                   DatosInvalidosException,
-                   PermisoDenegadoException {
-
-        String codigo = leerTexto("Codigo del producto: ");
-
-        productoServicio.activar(administrador, codigo);
-
-        System.out.println("Producto habilitado correctamente");
-    }
-
-    // DESACTIVAR PRODUCTO
-
-    private void desactivarProducto(Usuario administrador)
-            throws ProductoNoEncontradoException,
-                   DatosInvalidosException,
-                   PermisoDenegadoException {
-
-        String codigo = leerTexto("Codigo del producto: ");
-
-        productoServicio.desactivar(administrador, codigo);
-
-        System.out.println("Producto desactivado correctamente");
-    }
-
-    // SUSPENDER PRODUCTO
-
-    private void suspenderProducto(Usuario administrador)
-            throws ProductoNoEncontradoException,
-                   DatosInvalidosException,
-                   PermisoDenegadoException {
-
-        String codigo = leerTexto("Codigo del producto: ");
-
-        productoServicio.suspender(administrador, codigo);
-
-        System.out.println("Producto suspendido correctamente");
+        System.out.println(
+                "Estado del producto actualizado correctamente.");
     }
 
     // APLICAR DESCUENTO
 
     private void aplicarDescuento(Usuario administrador)
-            throws ProductoNoEncontradoException,
-                   DatosInvalidosException,
-                   PermisoDenegadoException {
+            throws Exception {
 
-        String codigo = leerTexto("Codigo del producto: ");
+        Producto producto = seleccionarProducto(
+                administrador);
 
-        double porcentaje = leerDecimal(
-                "Porcentaje de descuento: ");
+        System.out.println("Descuento actual: " +
+                producto.getDescuento() + "%");
+
+        double descuento = entrada.descuento(
+                "Nuevo descuento (%): ");
 
         productoServicio.aplicarDescuento(
-                administrador, codigo, porcentaje);
+                administrador,
+                producto.getCodigo(),
+                descuento);
 
-        System.out.println("Descuento aplicado correctamente");
-    }
+        System.out.println("Descuento aplicado correctamente.");
 
-    // SELECCIONAR CATEGORIA
+        Producto actualizado = productoServicio.buscarPorCodigo(
+                administrador, producto.getCodigo());
 
-    private int seleccionarCategoria(Usuario administrador)
-            throws PermisoDenegadoException,
-                   DatosInvalidosException {
-
-        List<Categoria> categorias =
-                categoriaServicio.listar(administrador);
-
-        boolean hayActivas = false;
-
-        System.out.println("\n=== CATEGORIAS DISPONIBLES ===");
-
-        for (Categoria categoria : categorias) {
-
-            if (categoria.getEstado() == EstadoCategoria.ACTIVA) {
-
-                System.out.println(categoria.getId() + ". " +
-                        categoria.getNombre());
-
-                hayActivas = true;
-            }
-        }
-
-        if (!hayActivas) {
-
-            throw new DatosInvalidosException(
-                    "Primero debe registrar una categoria activa");
-        }
-
-        return leerEntero("Seleccione el ID de la categoria: ");
-    }
-
-    // SELECCIONAR TIPO DE PRODUCTO
-
-    private TipoProducto seleccionarTipo()
-            throws DatosInvalidosException {
-
-        System.out.println("\n=== TIPO DE PRODUCTO ===");
-        System.out.println("1. Fisico");
-        System.out.println("2. Digital");
-        System.out.println("3. Importado");
-
-        int opcion = leerEntero("Seleccione un tipo: ");
-
-        switch (opcion) {
-
-            case 1:
-                return TipoProducto.FISICO;
-
-            case 2:
-                return TipoProducto.DIGITAL;
-
-            case 3:
-                return TipoProducto.IMPORTADO;
-
-            default:
-                throw new DatosInvalidosException(
-                        "Tipo de producto invalido");
-        }
-    }
-
-    // LEER TEXTO
-
-    private String leerTexto(String mensaje) {
-
-        System.out.print(mensaje);
-
-        return scanner.nextLine();
-    }
-
-    // LEER NUMEROS ENTEROS
-
-    private int leerEntero(String mensaje) {
-
-        while (true) {
-
-            try {
-
-                System.out.print(mensaje);
-
-                return Integer.parseInt(scanner.nextLine().trim());
-
-            } catch (NumberFormatException e) {
-
-                System.out.println("Debe ingresar un numero entero");
-            }
-        }
-    }
-
-    // LEER NUMEROS DECIMALES
-
-    private double leerDecimal(String mensaje) {
-
-        while (true) {
-
-            try {
-
-                System.out.print(mensaje);
-
-                return Double.parseDouble(
-                        scanner.nextLine().trim().replace(',', '.'));
-
-            } catch (NumberFormatException e) {
-
-                System.out.println("Debe ingresar un numero valido");
-            }
-        }
+        System.out.println("Precio final: $" +
+                actualizado.calcularPrecioFinal());
     }
 }

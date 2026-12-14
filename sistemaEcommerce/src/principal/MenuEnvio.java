@@ -3,36 +3,44 @@ package principal;
 import java.math.BigDecimal;
 import java.util.Scanner;
 
-import clases.*;
+import clases.Envio;
+import clases.Usuario;
+
 import enums.*;
 import excepciones.*;
-
 import servicios.EnvioServicio;
 
 public class MenuEnvio {
 
-    private final EntradaConsola entrada;
+    private final ValidacionMenu entrada;
     private final EnvioServicio envioServicio;
 
-    public MenuEnvio(Scanner scanner,
-                     EnvioServicio envioServicio) {
+    public MenuEnvio(
+            Scanner scanner,
+            EnvioServicio envioServicio) {
 
-        this.entrada = new EntradaConsola(scanner);
+        this.entrada = new ValidacionMenu(scanner);
         this.envioServicio = envioServicio;
     }
-
-    // MENU PRINCIPAL DE ENVIOS
 
     public void iniciar(Usuario usuario) {
 
         boolean cliente =
                 usuario.getRol() == Rol.CLIENTE;
 
+        boolean operador =
+                usuario.getRol() == Rol.OPERADOR_VENTAS;
+
         boolean logistica =
                 usuario.getRol() == Rol.RESPONSABLE_LOGISTICA;
 
-        boolean operador =
-                usuario.getRol() == Rol.OPERADOR_VENTAS;
+        if (!cliente && !operador && !logistica) {
+
+            System.out.println(
+                    "Error: No tiene permisos para gestionar envios.");
+
+            return;
+        }
 
         int opcion;
 
@@ -51,67 +59,42 @@ public class MenuEnvio {
             if (logistica) {
 
                 System.out.println("4. Actualizar estado");
-            }
 
-            if (operador) {
+            } else if (operador) {
 
                 System.out.println("4. Pasar a preparacion");
             }
 
             System.out.println("0. Volver");
 
-            opcion = entrada.entero(
-                    "Seleccione una opcion: ");
+            if (cliente) {
 
-            try {
+                opcion = entrada.opcion(0, 1, 2, 3);
 
-                switch (opcion) {
+            } else if (operador) {
 
-                    case 1:
+                opcion = entrada.opcion(0, 2, 3, 4);
 
-                        if (!cliente && !logistica) {
+            } else {
 
-                            throw new PermisoDenegadoException(
-                                    "No tiene permisos");
-                        }
+                opcion = entrada.opcion(0, 1, 2, 3, 4);
+            }
 
-                        registrarEnvio(usuario);
-                        break;
+            switch (opcion) {
 
-                    case 2:
-                        consultarEnvio(usuario);
-                        break;
+                case 1 -> entrada.ejecutar(
+                        () -> registrarEnvio(usuario));
 
-                    case 3:
-                        listarEnvios(usuario);
-                        break;
+                case 2 -> entrada.ejecutar(
+                        () -> mostrarDetalle(
+                                seleccionarEnvio(usuario)));
 
-                    case 4:
+                case 3 -> entrada.ejecutar(
+                        () -> entrada.mostrar(
+                                envioServicio.listar(usuario)));
 
-                        if (!logistica && !operador) {
-
-                            throw new PermisoDenegadoException(
-                                    "No tiene permisos");
-                        }
-
-                        actualizarEstado(usuario);
-                        break;
-
-                    case 0:
-                        break;
-
-                    default:
-                        System.out.println("Opcion invalida");
-                }
-
-            } catch (DatosInvalidosException |
-                     OrdenNoEncontradaException |
-                     EnvioNoEncontradoException |
-                     PermisoDenegadoException |
-                     PagoRechazadoException |
-                     IllegalStateException e) {
-
-                System.out.println("Error: " + e.getMessage());
+                case 4 -> entrada.ejecutar(
+                        () -> actualizarEstado(usuario));
             }
 
         } while (opcion != 0);
@@ -120,15 +103,12 @@ public class MenuEnvio {
     // REGISTRAR ENVIO
 
     private void registrarEnvio(Usuario usuario)
-            throws DatosInvalidosException,
-                   OrdenNoEncontradaException,
-                   PermisoDenegadoException {
+            throws Exception {
 
-        String numeroOrden = entrada.texto(
-                "Numero de orden: ");
+        String numeroOrden = entrada.textoObligatorio(
+                "Numero de orden: ", "numero de orden");
 
         System.out.println("\n=== TIPOS DE ENVIO ===");
-
         System.out.println("Retiro en sucursal: $0");
         System.out.println("Estandar: $5000");
         System.out.println("Express: $10000");
@@ -137,26 +117,29 @@ public class MenuEnvio {
         TipoEnvio tipo = entrada.elegir(
                 TipoEnvio.values());
 
-        String direccion = entrada.texto(
+        String direccion = entrada.textoObligatorio(
                 tipo == TipoEnvio.RETIRO_SUCURSAL
-                    ? "Direccion de la sucursal: "
-                    : "Direccion de entrega: ");
+                        ? "Direccion de la sucursal: "
+                        : "Direccion de entrega: ",
+                "direccion");
 
-        String provincia = entrada.texto("Provincia: ");
+        String provincia = entrada.textoObligatorio(
+                "Provincia: ", "provincia");
 
-        String ciudad = entrada.texto("Ciudad: ");
+        String ciudad = entrada.textoObligatorio(
+                "Ciudad: ", "ciudad");
 
-        String codigoPostal = entrada.texto(
-                "Codigo postal: ");
+        String codigoPostal = entrada.textoObligatorio(
+                "Codigo postal: ", "codigo postal");
 
         String pais = tipo == TipoEnvio.INTERNACIONAL
-                ? entrada.texto("Pais: ")
+                ? solicitarPaisInternacional()
                 : "Argentina";
 
         if (!entrada.confirmar(
                 "Confirma el envio y su costo? (S/N): ")) {
 
-            System.out.println("Operacion cancelada");
+            System.out.println("Operacion cancelada.");
             return;
         }
 
@@ -170,53 +153,52 @@ public class MenuEnvio {
                 codigoPostal,
                 pais);
 
-        System.out.println(
-                "\nEnvio registrado correctamente");
+        System.out.println("Envio registrado correctamente.");
 
         mostrarDetalle(envio);
     }
 
-    // CONSULTAR ENVIO
+    // VALIDAR PAIS INTERNACIONAL
 
-    private void consultarEnvio(Usuario usuario)
-            throws DatosInvalidosException,
-                   OrdenNoEncontradaException,
-                   EnvioNoEncontradoException,
-                   PermisoDenegadoException {
+    private String solicitarPaisInternacional() {
 
-        String codigo = entrada.texto(
-                "Codigo de seguimiento: ");
+        while (true) {
 
-        Envio envio = envioServicio.consultar(
-                usuario, codigo);
+            String pais = entrada.textoObligatorio(
+                    "Pais de destino: ", "pais");
 
-        mostrarDetalle(envio);
+            if (!pais.equalsIgnoreCase("Argentina")) {
+
+                return pais;
+            }
+
+            System.out.println(
+                    "Error: Un envio internacional debe tener " +
+                    "un pais de destino distinto de Argentina.");
+        }
     }
 
-    // LISTAR ENVIOS
+    // SELECCIONAR ENVIO
 
-    private void listarEnvios(Usuario usuario)
-            throws PermisoDenegadoException {
+    private Envio seleccionarEnvio(Usuario usuario)
+            throws Exception {
 
-        System.out.println("\n=== LISTADO DE ENVIOS ===");
+        return entrada.campo(() -> {
 
-        entrada.mostrar(envioServicio.listar(usuario));
+            String codigo = entrada.textoObligatorio(
+                    "Codigo de seguimiento: ",
+                    "codigo de seguimiento");
+
+            return envioServicio.consultar(usuario, codigo);
+        });
     }
 
     // ACTUALIZAR ESTADO
 
     private void actualizarEstado(Usuario usuario)
-            throws DatosInvalidosException,
-                   OrdenNoEncontradaException,
-                   EnvioNoEncontradoException,
-                   PermisoDenegadoException,
-                   PagoRechazadoException {
+            throws Exception {
 
-        String codigo = entrada.texto(
-                "Codigo de seguimiento: ");
-
-        Envio envio = envioServicio.consultar(
-                usuario, codigo);
+        Envio envio = seleccionarEnvio(usuario);
 
         mostrarDetalle(envio);
 
@@ -224,45 +206,117 @@ public class MenuEnvio {
 
         if (usuario.getRol() == Rol.OPERADOR_VENTAS) {
 
+            if (envio.getEstado() != EstadoEnvio.PENDIENTE) {
+
+                throw new DatosInvalidosException(
+                        "Solo los envios pendientes pueden " +
+                        "pasar a preparacion.");
+            }
+
             nuevoEstado = EstadoEnvio.PREPARACION;
 
         } else {
 
-            EstadoEnvio[] estadosDisponibles = {
-                    EstadoEnvio.PREPARACION,
-                    EstadoEnvio.DESPACHADO,
-                    EstadoEnvio.EN_TRANSITO,
+            EstadoEnvio[] permitidos =
+                    obtenerEstadosPermitidos(envio);
+
+            if (permitidos.length == 0) {
+
+                System.out.println(
+                        "El envio se encuentra en un estado final " +
+                        "y no puede modificarse.");
+
+                return;
+            }
+
+            System.out.println("\n=== ESTADOS PERMITIDOS ===");
+
+            nuevoEstado = entrada.elegir(permitidos);
+        }
+
+        while (true) {
+
+            BigDecimal importeRecibido = null;
+
+            if (nuevoEstado == EstadoEnvio.ENTREGADO) {
+
+                importeRecibido = entrada.importe(
+                        "Importe recibido (0 si ya estaba pagado): $");
+            }
+
+            if (!entrada.confirmar(
+                    "Confirma el cambio de estado? (S/N): ")) {
+
+                System.out.println("Operacion cancelada.");
+                return;
+            }
+
+            try {
+
+                envioServicio.actualizarEstado(
+                        usuario,
+                        envio.getCodigoSeguimiento(),
+                        nuevoEstado,
+                        importeRecibido);
+
+                System.out.println(
+                        "Estado actualizado correctamente.");
+
+                return;
+
+            } catch (PagoRechazadoException e) {
+
+                entrada.mostrarError(e);
+
+                System.out.println(
+                        "Verifique el importe del pago contra entrega.");
+
+                if (!entrada.confirmar(
+                        "Desea ingresar nuevamente el importe? (S/N): ")) {
+
+                    return;
+                }
+            }
+        }
+    }
+
+    // ESTADOS PERMITIDOS SEGUN EL ENVIO
+
+    private EstadoEnvio[] obtenerEstadosPermitidos(Envio envio) {
+
+        return switch (envio.getEstado()) {
+
+            case PENDIENTE -> new EstadoEnvio[] {
+                    EstadoEnvio.PREPARACION
+            };
+
+            case PREPARACION -> envio.getTipo() ==
+                    TipoEnvio.RETIRO_SUCURSAL
+
+                    ? new EstadoEnvio[] {
+                            EstadoEnvio.ENTREGADO
+                    }
+
+                    : new EstadoEnvio[] {
+                            EstadoEnvio.DESPACHADO
+                    };
+
+            case DESPACHADO -> new EstadoEnvio[] {
+                    EstadoEnvio.EN_TRANSITO
+            };
+
+            case EN_TRANSITO -> new EstadoEnvio[] {
                     EstadoEnvio.ENTREGADO,
                     EstadoEnvio.DEMORADO
             };
 
-            nuevoEstado = entrada.elegir(
-                    estadosDisponibles);
-        }
+            case DEMORADO -> new EstadoEnvio[] {
+                    EstadoEnvio.EN_TRANSITO,
+                    EstadoEnvio.ENTREGADO
+            };
 
-        BigDecimal importeRecibido = null;
-
-        if (nuevoEstado == EstadoEnvio.ENTREGADO) {
-
-            importeRecibido = entrada.importe(
-                    "Importe recibido (0 si ya estaba pagado): $");
-        }
-
-        if (!entrada.confirmar(
-                "Confirma el cambio de estado? (S/N): ")) {
-
-            System.out.println("Operacion cancelada");
-            return;
-        }
-
-        envioServicio.actualizarEstado(
-                usuario,
-                codigo,
-                nuevoEstado,
-                importeRecibido);
-
-        System.out.println(
-                "Estado actualizado correctamente");
+            default -> new EstadoEnvio[0];
+        };
     }
 
     // MOSTRAR DETALLE
@@ -271,7 +325,7 @@ public class MenuEnvio {
 
         System.out.println("\n=== DETALLE DEL ENVIO ===");
 
-        System.out.println("Codigo de seguimiento: " +
+        System.out.println("Codigo: " +
                 envio.getCodigoSeguimiento());
 
         System.out.println("Orden: " +

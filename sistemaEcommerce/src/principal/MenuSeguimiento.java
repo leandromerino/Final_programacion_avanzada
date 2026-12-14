@@ -3,26 +3,25 @@ package principal;
 import java.util.Scanner;
 
 import clases.*;
+import enums.EstadoOrden;
 import enums.Rol;
-import excepciones.*;
+import excepciones.DatosInvalidosException;
 
 import servicios.SeguimientoServicio;
 import servicios.SeguimientoServicio.DetalleSeguimiento;
 
 public class MenuSeguimiento {
 
-    private final EntradaConsola entrada;
+    private final ValidacionMenu entrada;
     private final SeguimientoServicio seguimientoServicio;
 
     public MenuSeguimiento(
             Scanner scanner,
             SeguimientoServicio seguimientoServicio) {
 
-        this.entrada = new EntradaConsola(scanner);
+        this.entrada = new ValidacionMenu(scanner);
         this.seguimientoServicio = seguimientoServicio;
     }
-
-    // MENU DE SEGUIMIENTO
 
     public void iniciar(Usuario usuario) {
 
@@ -33,145 +32,142 @@ public class MenuSeguimiento {
 
         do {
 
-            System.out.println(
-                    "\n=== SEGUIMIENTO DE PEDIDOS ===");
-
-            System.out.println(
-                    "1. Consultar por numero de orden");
-
-            System.out.println(
-                    "2. Consultar por codigo de seguimiento");
+            System.out.println("\n=== SEGUIMIENTO DE PEDIDOS ===");
+            System.out.println("1. Consultar por numero de orden");
+            System.out.println("2. Consultar por codigo de seguimiento");
 
             if (operador) {
 
-                System.out.println(
-                        "3. Confirmar entrega digital");
+                System.out.println("3. Confirmar entrega digital");
             }
 
             System.out.println("0. Volver");
 
-            opcion = entrada.entero(
-                    "Seleccione una opcion: ");
+            opcion = operador
+                    ? entrada.opcion(0, 1, 2, 3)
+                    : entrada.opcion(0, 1, 2);
 
-            try {
+            switch (opcion) {
 
-                switch (opcion) {
+                case 1 -> entrada.ejecutar(
+                        () -> consultarPorOrden(usuario));
 
-                    case 1:
-                        consultarPorOrden(usuario);
-                        break;
+                case 2 -> entrada.ejecutar(
+                        () -> consultarPorCodigo(usuario));
 
-                    case 2:
-                        consultarPorCodigo(usuario);
-                        break;
-
-                    case 3:
-
-                        if (!operador) {
-
-                            throw new PermisoDenegadoException(
-                                    "No tiene permisos");
-                        }
-
-                        confirmarEntregaDigital(usuario);
-                        break;
-
-                    case 0:
-                        break;
-
-                    default:
-                        System.out.println("Opcion invalida");
-                }
-
-            } catch (DatosInvalidosException |
-                     OrdenNoEncontradaException |
-                     EnvioNoEncontradoException |
-                     PermisoDenegadoException |
-                     IllegalStateException e) {
-
-                System.out.println("Error: " + e.getMessage());
+                case 3 -> entrada.ejecutar(
+                        () -> confirmarEntregaDigital(usuario));
             }
 
         } while (opcion != 0);
     }
 
-    // CONSULTAR POR NUMERO DE ORDEN
+    // CONSULTAR POR ORDEN
 
     private void consultarPorOrden(Usuario usuario)
-            throws DatosInvalidosException,
-                   OrdenNoEncontradaException,
-                   PermisoDenegadoException {
+            throws Exception {
 
-        String numeroOrden = entrada.texto(
-                "Numero de orden: ");
+        DetalleSeguimiento detalle = entrada.campo(() -> {
 
-        DetalleSeguimiento detalle =
-                seguimientoServicio.consultarPorOrden(
-                        usuario, numeroOrden);
+            String numero = entrada.textoObligatorio(
+                    "Numero de orden: ", "numero de orden");
+
+            return seguimientoServicio.consultarPorOrden(
+                    usuario, numero);
+        });
 
         mostrarDetalle(detalle);
     }
 
-    // CONSULTAR POR CODIGO DE SEGUIMIENTO
+    // CONSULTAR POR CODIGO
 
     private void consultarPorCodigo(Usuario usuario)
-            throws DatosInvalidosException,
-                   OrdenNoEncontradaException,
-                   EnvioNoEncontradoException,
-                   PermisoDenegadoException {
+            throws Exception {
 
-        String codigo = entrada.texto(
-                "Codigo de seguimiento: ");
+        DetalleSeguimiento detalle = entrada.campo(() -> {
 
-        DetalleSeguimiento detalle =
-                seguimientoServicio.consultarPorCodigo(
-                        usuario, codigo);
+            String codigo = entrada.textoObligatorio(
+                    "Codigo de seguimiento: ",
+                    "codigo de seguimiento");
+
+            return seguimientoServicio.consultarPorCodigo(
+                    usuario, codigo);
+        });
 
         mostrarDetalle(detalle);
     }
 
     // CONFIRMAR ENTREGA DIGITAL
 
-    private void confirmarEntregaDigital(Usuario usuario)
-            throws DatosInvalidosException,
-                   OrdenNoEncontradaException,
-                   PermisoDenegadoException {
+    private void confirmarEntregaDigital(Usuario operador)
+            throws Exception {
 
-        String numeroOrden = entrada.texto(
-                "Numero de orden: ");
+        DetalleSeguimiento detalle = entrada.campo(() -> {
 
-        DetalleSeguimiento detalle =
-                seguimientoServicio.consultarPorOrden(
-                        usuario, numeroOrden);
+            String numero = entrada.textoObligatorio(
+                    "Numero de orden: ", "numero de orden");
+
+            DetalleSeguimiento encontrado =
+                    seguimientoServicio.consultarPorOrden(
+                            operador, numero);
+
+            OrdenCompra orden = encontrado.orden();
+
+            if (orden.requiereEnvio()) {
+
+                throw new DatosInvalidosException(
+                        "Esta orden contiene productos fisicos. " +
+                        "Debe confirmarse desde el modulo de envios.");
+            }
+
+            if (orden.getEstado() == EstadoOrden.ENTREGADA) {
+
+                throw new DatosInvalidosException(
+                        "La entrega digital ya fue confirmada.");
+            }
+
+            if (orden.getEstado() != EstadoOrden.PAGADA) {
+
+                throw new DatosInvalidosException(
+                        "La orden debe encontrarse en estado PAGADA.");
+            }
+
+            if (encontrado.pago() == null ||
+                    !encontrado.pago().estaAprobado()) {
+
+                throw new DatosInvalidosException(
+                        "La orden no tiene un pago aprobado.");
+            }
+
+            return encontrado;
+        });
 
         mostrarDetalle(detalle);
 
         if (!entrada.confirmar(
                 "Confirma la entrega digital? (S/N): ")) {
 
-            System.out.println("Operacion cancelada");
+            System.out.println("Operacion cancelada.");
             return;
         }
 
         seguimientoServicio.confirmarEntregaDigital(
-                usuario, numeroOrden);
+                operador, detalle.orden().getNumero());
 
         System.out.println(
-                "Entrega digital confirmada correctamente");
+                "Entrega digital confirmada correctamente.");
 
         System.out.println(
                 "Estado de la orden: ENTREGADA");
     }
 
-    // MOSTRAR INFORMACION COMPLETA
+    // MOSTRAR DETALLE COMPLETO
 
     private void mostrarDetalle(DetalleSeguimiento detalle) {
 
         OrdenCompra orden = detalle.orden();
         Envio envio = detalle.envio();
         Pago pago = detalle.pago();
-
-        // INFORMACION DE LA ORDEN
 
         System.out.println("\n=== INFORMACION DE LA ORDEN ===");
 
@@ -187,8 +183,6 @@ public class MenuSeguimiento {
         System.out.println("Estado: " +
                 orden.getEstado());
 
-        // PRODUCTOS
-
         System.out.println("\n=== PRODUCTOS ===");
 
         entrada.mostrar(orden.getItems());
@@ -196,31 +190,20 @@ public class MenuSeguimiento {
         System.out.println("Total de productos: $" +
                 orden.calcularTotal());
 
-        // INFORMACION DEL PAGO
-
         System.out.println("\n=== INFORMACION DEL PAGO ===");
 
         if (pago == null) {
 
             System.out.println(
-                    "No hay un pago registrado");
+                    "La orden todavia no tiene un pago registrado.");
 
         } else {
 
-            System.out.println("Medio: " +
-                    pago.getTipo());
-
-            System.out.println("Monto: $" +
-                    pago.getMonto());
-
-            System.out.println("Estado: " +
-                    pago.getEstado());
-
-            System.out.println("Fecha: " +
-                    pago.getFecha());
+            System.out.println("Medio: " + pago.getTipo());
+            System.out.println("Monto: $" + pago.getMonto());
+            System.out.println("Estado: " + pago.getEstado());
+            System.out.println("Fecha: " + pago.getFecha());
         }
-
-        // INFORMACION DEL ENVIO
 
         System.out.println("\n=== INFORMACION DEL ENVIO ===");
 
@@ -229,12 +212,12 @@ public class MenuSeguimiento {
             if (orden.requiereEnvio()) {
 
                 System.out.println(
-                        "Todavia no se registro el envio");
+                        "Todavia no se registro un envio.");
 
             } else {
 
                 System.out.println(
-                        "La compra no requiere envio fisico");
+                        "La orden no requiere envio fisico.");
             }
 
         } else {
@@ -242,29 +225,14 @@ public class MenuSeguimiento {
             System.out.println("Codigo: " +
                     envio.getCodigoSeguimiento());
 
-            System.out.println("Tipo: " +
-                    envio.getTipo());
-
-            System.out.println("Estado: " +
-                    envio.getEstado());
-
-            System.out.println("Direccion: " +
-                    envio.getDireccion());
-
-            System.out.println("Ciudad: " +
-                    envio.getCiudad());
-
-            System.out.println("Provincia: " +
-                    envio.getProvincia());
-
-            System.out.println("Codigo postal: " +
-                    envio.getCodigoPostal());
-
-            System.out.println("Pais: " +
-                    envio.getPais());
-
-            System.out.println("Costo: $" +
-                    envio.getCosto());
+            System.out.println("Tipo: " + envio.getTipo());
+            System.out.println("Estado: " + envio.getEstado());
+            System.out.println("Direccion: " + envio.getDireccion());
+            System.out.println("Ciudad: " + envio.getCiudad());
+            System.out.println("Provincia: " + envio.getProvincia());
+            System.out.println("Codigo postal: " + envio.getCodigoPostal());
+            System.out.println("Pais: " + envio.getPais());
+            System.out.println("Costo: $" + envio.getCosto());
 
             System.out.println("Fecha estimada: " +
                     envio.getFechaEstimada());
@@ -272,19 +240,25 @@ public class MenuSeguimiento {
 
         if (!orden.requiereEnvio() || envio != null) {
 
-            System.out.println("\nTotal de la compra: $" +
+            System.out.println("Total de la compra: $" +
                     detalle.calcularTotal());
 
         } else {
 
             System.out.println(
-                    "\nTotal final pendiente de definir el envio");
+                    "El total final esta pendiente de definir el envio.");
         }
-
-        // HISTORIAL
 
         System.out.println("\n=== HISTORIAL DE ESTADOS ===");
 
-        entrada.mostrar(detalle.historial());
+        if (detalle.historial().isEmpty()) {
+
+            System.out.println(
+                    "No hay movimientos registrados en el historial.");
+
+        } else {
+
+            entrada.mostrar(detalle.historial());
+        }
     }
 }

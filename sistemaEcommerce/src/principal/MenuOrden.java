@@ -4,39 +4,32 @@ import java.util.List;
 import java.util.Scanner;
 
 import clases.Carrito;
-import clases.ItemCarrito;
-import clases.ItemOrden;
 import clases.OrdenCompra;
 import clases.Usuario;
 
 import enums.EstadoOrden;
+import excepciones.*;
 
 import servicios.OrdenServicio;
 import servicios.CarritoServicio;
 
-import excepciones.CarritoVacioException;
-import excepciones.DatosInvalidosException;
-import excepciones.OrdenNoEncontradaException;
-import excepciones.ProductoNoEncontradoException;
-import excepciones.StockInsuficienteException;
-import excepciones.PermisoDenegadoException;
-
 public class MenuOrden {
 
-    private final Scanner scanner;
+    private final ValidacionMenu entrada;
     private final OrdenServicio ordenServicio;
     private final CarritoServicio carritoServicio;
 
-    public MenuOrden(Scanner scanner,
-                     OrdenServicio ordenServicio,
-                     CarritoServicio carritoServicio) {
+    public MenuOrden(
+            Scanner scanner,
+            OrdenServicio ordenServicio,
+            CarritoServicio carritoServicio) {
 
-        this.scanner = scanner;
+        this.entrada = new ValidacionMenu(scanner);
         this.ordenServicio = ordenServicio;
         this.carritoServicio = carritoServicio;
     }
 
-    // MENU DEL CLIENTE
+    // MENU CLIENTE
 
     public void iniciarCliente(Usuario cliente) {
 
@@ -44,57 +37,35 @@ public class MenuOrden {
 
         do {
 
-            System.out.println("\n=== ORDENES DE COMPRA ===");
+            System.out.println("\n=== MIS ORDENES ===");
             System.out.println("1. Confirmar compra");
             System.out.println("2. Listar mis ordenes");
             System.out.println("3. Consultar orden");
             System.out.println("4. Cancelar orden");
             System.out.println("0. Volver");
 
-            opcion = leerEntero("Seleccione una opcion: ");
+            opcion = entrada.opcion(0, 1, 2, 3, 4);
 
-            try {
+            switch (opcion) {
 
-                switch (opcion) {
+                case 1 -> entrada.ejecutar(
+                        () -> confirmarCompra(cliente));
 
-                    case 1:
-                        confirmarCompra(cliente);
-                        break;
+                case 2 -> entrada.ejecutar(
+                        () -> mostrarOrdenes(
+                                ordenServicio.listarMisOrdenes(cliente)));
 
-                    case 2:
-                        listarMisOrdenes(cliente);
-                        break;
+                case 3 -> entrada.ejecutar(
+                        () -> consultarOrden(cliente));
 
-                    case 3:
-                        consultarOrden(cliente);
-                        break;
-
-                    case 4:
-                        cancelarOrden(cliente);
-                        break;
-
-                    case 0:
-                        break;
-
-                    default:
-                        System.out.println("Opcion invalida");
-                }
-
-            } catch (CarritoVacioException |
-                     DatosInvalidosException |
-                     OrdenNoEncontradaException |
-                     ProductoNoEncontradoException |
-                     StockInsuficienteException |
-                     PermisoDenegadoException |
-                     IllegalStateException e) {
-
-                System.out.println("Error: " + e.getMessage());
+                case 4 -> entrada.ejecutar(
+                        () -> cancelarOrden(cliente));
             }
 
         } while (opcion != 0);
     }
 
-    // MENU DEL OPERADOR DE VENTAS
+    // MENU OPERADOR
 
     public void iniciarOperador(Usuario operador) {
 
@@ -109,41 +80,22 @@ public class MenuOrden {
             System.out.println("4. Cancelar orden");
             System.out.println("0. Volver");
 
-            opcion = leerEntero("Seleccione una opcion: ");
+            opcion = entrada.opcion(0, 1, 2, 3, 4);
 
-            try {
+            switch (opcion) {
 
-                switch (opcion) {
+                case 1 -> entrada.ejecutar(
+                        () -> mostrarOrdenes(
+                                ordenServicio.listarTodas(operador)));
 
-                    case 1:
-                        listarTodas(operador);
-                        break;
+                case 2 -> entrada.ejecutar(
+                        () -> consultarOrden(operador));
 
-                    case 2:
-                        consultarOrden(operador);
-                        break;
+                case 3 -> entrada.ejecutar(
+                        () -> listarPorEstado(operador));
 
-                    case 3:
-                        listarPorEstado(operador);
-                        break;
-
-                    case 4:
-                        cancelarOrden(operador);
-                        break;
-
-                    case 0:
-                        break;
-
-                    default:
-                        System.out.println("Opcion invalida");
-                }
-
-            } catch (DatosInvalidosException |
-                     OrdenNoEncontradaException |
-                     PermisoDenegadoException |
-                     IllegalStateException e) {
-
-                System.out.println("Error: " + e.getMessage());
+                case 4 -> entrada.ejecutar(
+                        () -> cancelarOrden(operador));
             }
 
         } while (opcion != 0);
@@ -152,252 +104,184 @@ public class MenuOrden {
     // CONFIRMAR COMPRA
 
     private void confirmarCompra(Usuario cliente)
-            throws CarritoVacioException,
-                   DatosInvalidosException,
-                   ProductoNoEncontradoException,
-                   StockInsuficienteException,
-                   PermisoDenegadoException {
+            throws Exception {
 
-        Carrito carrito =
-                carritoServicio.validarCarritoParaCompra(cliente);
+        Carrito carrito;
+
+        try {
+
+            carrito = carritoServicio.validarCarritoParaCompra(
+                    cliente);
+
+        } catch (CarritoVacioException |
+                 StockInsuficienteException |
+                 ProductoNoEncontradoException |
+                 DatosInvalidosException e) {
+
+            entrada.mostrarError(e);
+
+            System.out.println(
+                    "Ingrese al carrito y corrija los productos " +
+                    "antes de confirmar la compra.");
+
+            return;
+        }
 
         System.out.println("\n=== RESUMEN DE COMPRA ===");
 
-        for (ItemCarrito item : carrito.getItems()) {
-
-            System.out.println(item);
-        }
-
-        System.out.println("--------------------------------");
-
-        System.out.println("Cantidad total: " +
-                carrito.calcularCantidadTotal());
+        entrada.mostrar(carrito.getItems());
 
         System.out.println("Total de productos: $" +
                 carrito.calcularTotal());
 
-        String confirmacion = leerTexto(
-                "Desea confirmar la compra? (S/N): ");
+        if (!entrada.confirmar(
+                "Confirma la compra? (S/N): ")) {
 
-        if (!confirmacion.trim().equalsIgnoreCase("S")) {
-
-            System.out.println("Operacion cancelada");
+            System.out.println("Compra cancelada.");
             return;
         }
 
         OrdenCompra orden =
                 ordenServicio.confirmarCompra(cliente);
 
-        System.out.println("\nCompra registrada correctamente");
+        System.out.println(
+                "Orden generada correctamente.");
 
         mostrarDetalle(orden);
 
-        System.out.println(
-                "La orden se encuentra pendiente de pago");
-    }
+        if (orden.requiereEnvio()) {
 
-    // CANCELAR ORDEN
+            System.out.println(
+                    "Debe registrar el envio antes de realizar el pago.");
 
-    private void cancelarOrden(Usuario usuario)
-            throws OrdenNoEncontradaException,
-                   DatosInvalidosException,
-                   PermisoDenegadoException {
+        } else {
 
-        String numero = leerTexto("Numero de orden: ");
-
-        OrdenCompra orden =
-                ordenServicio.buscarPorNumero(usuario, numero);
-
-        mostrarDetalle(orden);
-
-        if (orden.getEstado() != EstadoOrden.CREADA &&
-                orden.getEstado() != EstadoOrden.PENDIENTE_PAGO) {
-
-            throw new DatosInvalidosException(
-                    "No se puede cancelar una orden en estado " +
-                    orden.getEstado());
+            System.out.println(
+                    "La orden no requiere envio fisico.");
         }
-
-        String confirmacion = leerTexto(
-                "Confirma la cancelacion de la orden? (S/N): ");
-
-        if (!confirmacion.trim().equalsIgnoreCase("S")) {
-
-            System.out.println("Operacion cancelada");
-            return;
-        }
-
-        ordenServicio.cancelarOrden(usuario, numero);
-
-        System.out.println("Orden cancelada correctamente");
-
-        System.out.println(
-                "Las unidades fueron devueltas al inventario");
-
-        System.out.println("Estado actual: " +
-                EstadoOrden.CANCELADA);
     }
 
-    // LISTAR MIS ORDENES
+    // SELECCIONAR ORDEN EXISTENTE
 
-    private void listarMisOrdenes(Usuario cliente)
-            throws PermisoDenegadoException {
+    private OrdenCompra seleccionarOrden(Usuario usuario)
+            throws Exception {
 
-        List<OrdenCompra> ordenes =
-                ordenServicio.listarMisOrdenes(cliente);
+        return entrada.campo(() -> {
 
-        mostrarOrdenes(ordenes);
-    }
+            String numero = entrada.textoObligatorio(
+                    "Numero de orden: ", "numero de orden");
 
-    // LISTAR TODAS LAS ORDENES
-
-    private void listarTodas(Usuario operador)
-            throws PermisoDenegadoException {
-
-        List<OrdenCompra> ordenes =
-                ordenServicio.listarTodas(operador);
-
-        mostrarOrdenes(ordenes);
+            return ordenServicio.buscarPorNumero(
+                    usuario, numero);
+        });
     }
 
     // CONSULTAR ORDEN
 
     private void consultarOrden(Usuario usuario)
-            throws OrdenNoEncontradaException,
-                   DatosInvalidosException,
-                   PermisoDenegadoException {
+            throws Exception {
 
-        String numero = leerTexto("Numero de orden: ");
+        mostrarDetalle(seleccionarOrden(usuario));
+    }
 
-        OrdenCompra orden =
-                ordenServicio.buscarPorNumero(usuario, numero);
+    // CANCELAR ORDEN
+
+    private void cancelarOrden(Usuario usuario)
+            throws Exception {
+
+        OrdenCompra orden = entrada.campo(() -> {
+
+            String numero = entrada.textoObligatorio(
+                    "Numero de orden: ", "numero de orden");
+
+            OrdenCompra encontrada =
+                    ordenServicio.buscarPorNumero(usuario, numero);
+
+            if (encontrada.getEstado() != EstadoOrden.CREADA &&
+                    encontrada.getEstado() != EstadoOrden.PENDIENTE_PAGO) {
+
+                throw new DatosInvalidosException(
+                        "La orden no puede cancelarse porque se " +
+                        "encuentra en estado " + encontrada.getEstado() +
+                        ". Solo se permiten cancelar ordenes pendientes.");
+            }
+
+            return encontrada;
+        });
 
         mostrarDetalle(orden);
-    }
 
-    // LISTAR ORDENES POR ESTADO
+        if (!entrada.confirmar(
+                "Confirma cancelar la orden? (S/N): ")) {
 
-    private void listarPorEstado(Usuario operador)
-            throws DatosInvalidosException,
-                   PermisoDenegadoException {
-
-        EstadoOrden estado = seleccionarEstado();
-
-        List<OrdenCompra> ordenes =
-                ordenServicio.listarPorEstado(operador, estado);
-
-        mostrarOrdenes(ordenes);
-    }
-
-    // SELECCIONAR ESTADO
-
-    private EstadoOrden seleccionarEstado()
-            throws DatosInvalidosException {
-
-        EstadoOrden[] estados = EstadoOrden.values();
-
-        System.out.println("\n=== ESTADOS DE ORDEN ===");
-
-        for (int i = 0; i < estados.length; i++) {
-
-            System.out.println(
-                    (i + 1) + ". " + estados[i]);
-        }
-
-        int opcion = leerEntero("Seleccione un estado: ");
-
-        if (opcion < 1 || opcion > estados.length) {
-
-            throw new DatosInvalidosException(
-                    "Estado invalido");
-        }
-
-        return estados[opcion - 1];
-    }
-
-    // MOSTRAR LISTADO DE ORDENES
-
-    private void mostrarOrdenes(List<OrdenCompra> ordenes) {
-
-        System.out.println("\n=== LISTADO DE ORDENES ===");
-
-        if (ordenes.isEmpty()) {
-
-            System.out.println("No hay ordenes para mostrar");
+            System.out.println("Operacion cancelada.");
             return;
         }
 
-        for (OrdenCompra orden : ordenes) {
+        ordenServicio.cancelarOrden(
+                usuario, orden.getNumero());
 
-            System.out.println(orden);
-        }
+        System.out.println("Orden cancelada correctamente.");
+        System.out.println("El stock fue restituido.");
     }
 
-    // MOSTRAR DETALLE DE ORDEN
+    // LISTAR POR ESTADO
+
+    private void listarPorEstado(Usuario operador)
+            throws Exception {
+
+        EstadoOrden estado = entrada.elegir(
+                EstadoOrden.values());
+
+        mostrarOrdenes(
+                ordenServicio.listarPorEstado(operador, estado));
+    }
+
+    // MOSTRAR ORDENES
+
+    private void mostrarOrdenes(List<OrdenCompra> ordenes) {
+
+        if (ordenes.isEmpty()) {
+
+            System.out.println("No hay ordenes para mostrar.");
+            return;
+        }
+
+        entrada.mostrar(ordenes);
+    }
+
+    // MOSTRAR DETALLE
 
     private void mostrarDetalle(OrdenCompra orden) {
 
-        System.out.println("\n=== DETALLE DE ORDEN ===");
+        System.out.println("\n=== DETALLE DE LA ORDEN ===");
 
-        System.out.println("Numero: " + orden.getNumero());
+        System.out.println("Numero: " +
+                orden.getNumero());
 
         System.out.println("Cliente ID: " +
                 orden.getClienteId());
 
-        System.out.println("Fecha: " + orden.getFecha());
+        System.out.println("Fecha: " +
+                orden.getFecha());
 
-        System.out.println("Estado: " + orden.getEstado());
+        System.out.println("Estado: " +
+                orden.getEstado());
 
         System.out.println("\n=== PRODUCTOS ===");
 
-        for (ItemOrden item : orden.getItems()) {
-
-            System.out.println(item);
-        }
-
-        System.out.println("--------------------------------");
+        entrada.mostrar(orden.getItems());
 
         System.out.println("Cantidad total: " +
                 orden.calcularCantidadTotal());
 
         System.out.println("Peso total: " +
-                String.format("%.2f", orden.calcularPesoTotal()) +
-                " kg");
+                orden.calcularPesoTotal() + " kg");
 
         System.out.println("Requiere envio: " +
-                (orden.requiereEnvio() ? "SI" : "NO"));
+                (orden.requiereEnvio() ? "Si" : "No"));
 
         System.out.println("Total de productos: $" +
                 orden.calcularTotal());
-    }
-
-    // LEER TEXTO
-
-    private String leerTexto(String mensaje) {
-
-        System.out.print(mensaje);
-
-        return scanner.nextLine();
-    }
-
-    // LEER NUMEROS
-
-    private int leerEntero(String mensaje) {
-
-        while (true) {
-
-            try {
-
-                System.out.print(mensaje);
-
-                return Integer.parseInt(
-                        scanner.nextLine().trim());
-
-            } catch (NumberFormatException e) {
-
-                System.out.println(
-                        "Debe ingresar un numero valido");
-            }
-        }
     }
 }

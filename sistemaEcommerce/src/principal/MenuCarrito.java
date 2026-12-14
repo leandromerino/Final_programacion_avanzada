@@ -6,27 +6,21 @@ import clases.Carrito;
 import clases.ItemCarrito;
 import clases.Usuario;
 
+import excepciones.*;
 import servicios.CarritoServicio;
-
-import excepciones.DatosInvalidosException;
-import excepciones.ProductoNoEncontradoException;
-import excepciones.StockInsuficienteException;
-import excepciones.CarritoVacioException;
-import excepciones.PermisoDenegadoException;
 
 public class MenuCarrito {
 
-    private final Scanner scanner;
+    private final ValidacionMenu entrada;
     private final CarritoServicio carritoServicio;
 
-    public MenuCarrito(Scanner scanner,
-                       CarritoServicio carritoServicio) {
+    public MenuCarrito(
+            Scanner scanner,
+            CarritoServicio carritoServicio) {
 
-        this.scanner = scanner;
+        this.entrada = new ValidacionMenu(scanner);
         this.carritoServicio = carritoServicio;
     }
-
-    // MENU DEL CARRITO
 
     public void iniciar(Usuario cliente) {
 
@@ -42,47 +36,24 @@ public class MenuCarrito {
             System.out.println("5. Vaciar carrito");
             System.out.println("0. Volver");
 
-            opcion = leerEntero("Seleccione una opcion: ");
+            opcion = entrada.opcion(0, 1, 2, 3, 4, 5);
 
-            try {
+            switch (opcion) {
 
-                switch (opcion) {
+                case 1 -> entrada.ejecutar(
+                        () -> agregarProducto(cliente));
 
-                    case 1:
-                        agregarProducto(cliente);
-                        break;
+                case 2 -> entrada.ejecutar(
+                        () -> modificarCantidad(cliente));
 
-                    case 2:
-                        modificarCantidad(cliente);
-                        break;
+                case 3 -> entrada.ejecutar(
+                        () -> eliminarProducto(cliente));
 
-                    case 3:
-                        eliminarProducto(cliente);
-                        break;
+                case 4 -> entrada.ejecutar(
+                        () -> visualizarCarrito(cliente));
 
-                    case 4:
-                        visualizarCarrito(cliente);
-                        break;
-
-                    case 5:
-                        vaciarCarrito(cliente);
-                        break;
-
-                    case 0:
-                        break;
-
-                    default:
-                        System.out.println("Opcion invalida");
-                }
-
-            } catch (DatosInvalidosException |
-                     ProductoNoEncontradoException |
-                     StockInsuficienteException |
-                     CarritoVacioException |
-                     PermisoDenegadoException |
-                     IllegalStateException e) {
-
-                System.out.println("Error: " + e.getMessage());
+                case 5 -> entrada.ejecutar(
+                        () -> vaciarCarrito(cliente));
             }
 
         } while (opcion != 0);
@@ -91,91 +62,153 @@ public class MenuCarrito {
     // AGREGAR PRODUCTO
 
     private void agregarProducto(Usuario cliente)
-            throws DatosInvalidosException,
-                   ProductoNoEncontradoException,
-                   StockInsuficienteException,
-                   PermisoDenegadoException {
+            throws Exception {
 
-        String codigo = leerTexto("Codigo del producto: ");
-        int cantidad = leerEntero("Cantidad: ");
+        String codigo = entrada.textoObligatorio(
+                "Codigo del producto: ", "codigo");
 
-        carritoServicio.agregarProducto(
-                cliente, codigo, cantidad);
+        while (true) {
 
-        System.out.println(
-                "Producto agregado correctamente");
+            int cantidad = entrada.enteroPositivo(
+                    "Cantidad a agregar: ");
 
-        visualizarCarrito(cliente);
+            try {
+
+                carritoServicio.agregarProducto(
+                        cliente, codigo, cantidad);
+
+                System.out.println(
+                        "Producto agregado correctamente.");
+
+                return;
+
+            } catch (StockInsuficienteException e) {
+
+                entrada.mostrarError(e);
+
+                if (!entrada.confirmar(
+                        "Desea ingresar otra cantidad? (S/N): ")) {
+
+                    return;
+                }
+            }
+        }
     }
 
     // MODIFICAR CANTIDAD
 
     private void modificarCantidad(Usuario cliente)
-            throws DatosInvalidosException,
-                   ProductoNoEncontradoException,
-                   StockInsuficienteException,
-                   PermisoDenegadoException {
+            throws Exception {
 
-        String codigo = leerTexto("Codigo del producto: ");
+        ItemCarrito item = seleccionarItem(cliente);
 
-        int nuevaCantidad = leerEntero("Nueva cantidad: ");
-
-        carritoServicio.modificarCantidad(
-                cliente, codigo, nuevaCantidad);
+        String codigo = item.getProducto().getCodigo();
 
         System.out.println(
-                "Cantidad modificada correctamente");
+                "Cantidad actual: " + item.getCantidad());
 
-        visualizarCarrito(cliente);
+        while (true) {
+
+            int cantidad = entrada.enteroPositivo(
+                    "Nueva cantidad: ");
+
+            try {
+
+                carritoServicio.modificarCantidad(
+                        cliente, codigo, cantidad);
+
+                System.out.println(
+                        "Cantidad modificada correctamente.");
+
+                return;
+
+            } catch (StockInsuficienteException e) {
+
+                entrada.mostrarError(e);
+
+                if (!entrada.confirmar(
+                        "Desea ingresar otra cantidad? (S/N): ")) {
+
+                    return;
+                }
+            }
+        }
     }
 
     // ELIMINAR PRODUCTO
 
     private void eliminarProducto(Usuario cliente)
-            throws DatosInvalidosException,
-                   ProductoNoEncontradoException,
-                   PermisoDenegadoException {
+            throws Exception {
 
-        String codigo = leerTexto("Codigo del producto: ");
+        ItemCarrito item = seleccionarItem(cliente);
 
-        carritoServicio.eliminarProducto(cliente, codigo);
+        if (!entrada.confirmar(
+                "Confirma eliminar el producto? (S/N): ")) {
+
+            System.out.println("Operacion cancelada.");
+            return;
+        }
+
+        carritoServicio.eliminarProducto(
+                cliente, item.getProducto().getCodigo());
 
         System.out.println(
-                "Producto eliminado del carrito");
+                "Producto eliminado correctamente.");
+    }
 
-        visualizarCarrito(cliente);
+    // SELECCIONAR PRODUCTO DEL CARRITO
+
+    private ItemCarrito seleccionarItem(Usuario cliente)
+            throws Exception {
+
+        Carrito carrito =
+                carritoServicio.obtenerCarrito(cliente);
+
+        if (carrito.estaVacio()) {
+
+            throw new DatosInvalidosException(
+                    "El carrito esta vacio. " +
+                    "Primero debe agregar productos.");
+        }
+
+        entrada.mostrar(carrito.getItems());
+
+        return entrada.campo(() -> {
+
+            String codigo = entrada.textoObligatorio(
+                    "Codigo del producto: ", "codigo");
+
+            ItemCarrito item = carrito.buscarItem(codigo);
+
+            if (item == null) {
+
+                throw new ProductoNoEncontradoException(
+                        "El producto no se encuentra en el carrito.");
+            }
+
+            return item;
+        });
     }
 
     // VISUALIZAR CARRITO
 
     private void visualizarCarrito(Usuario cliente)
-            throws PermisoDenegadoException {
+            throws Exception {
 
         Carrito carrito =
                 carritoServicio.obtenerCarrito(cliente);
 
-        System.out.println("\n=== MI CARRITO ===");
-
         if (carrito.estaVacio()) {
 
-            System.out.println("El carrito se encuentra vacio");
+            System.out.println(
+                    "El carrito esta vacio. Agregue productos.");
+
             return;
         }
 
-        for (ItemCarrito item : carrito.getItems()) {
+        System.out.println("\n=== PRODUCTOS DEL CARRITO ===");
 
-            System.out.println(item);
-
-            if (!item.getProducto().validarDisponibilidad(
-                    item.getCantidad())) {
-
-                System.out.println(
-                        "Advertencia: producto no disponible " +
-                        "o stock insuficiente");
-            }
-        }
-
-        System.out.println("--------------------------------");
+        entrada.mostrar(carrito.getItems());
 
         System.out.println("Cantidad total: " +
                 carrito.calcularCantidadTotal());
@@ -190,52 +223,26 @@ public class MenuCarrito {
     // VACIAR CARRITO
 
     private void vaciarCarrito(Usuario cliente)
-            throws PermisoDenegadoException,
-                   CarritoVacioException {
+            throws Exception {
 
-        String confirmacion = leerTexto(
-                "Desea vaciar el carrito? (S/N): ");
+        Carrito carrito =
+                carritoServicio.obtenerCarrito(cliente);
 
-        if (confirmacion.equalsIgnoreCase("S")) {
+        if (carrito.estaVacio()) {
 
-            carritoServicio.vaciarCarrito(cliente);
-
-            System.out.println(
-                    "Carrito vaciado correctamente");
-
-        } else {
-
-            System.out.println("Operacion cancelada");
+            System.out.println("El carrito ya esta vacio.");
+            return;
         }
-    }
 
-    // LEER TEXTO
+        if (!entrada.confirmar(
+                "Confirma vaciar todo el carrito? (S/N): ")) {
 
-    private String leerTexto(String mensaje) {
-
-        System.out.print(mensaje);
-
-        return scanner.nextLine();
-    }
-
-    // LEER NUMEROS
-
-    private int leerEntero(String mensaje) {
-
-        while (true) {
-
-            try {
-
-                System.out.print(mensaje);
-
-                return Integer.parseInt(
-                        scanner.nextLine().trim());
-
-            } catch (NumberFormatException e) {
-
-                System.out.println(
-                        "Debe ingresar un numero valido");
-            }
+            System.out.println("Operacion cancelada.");
+            return;
         }
+
+        carritoServicio.vaciarCarrito(cliente);
+
+        System.out.println("Carrito vaciado correctamente.");
     }
 }

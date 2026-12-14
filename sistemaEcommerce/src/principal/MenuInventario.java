@@ -1,32 +1,25 @@
 package principal;
 
-import java.util.List;
 import java.util.Scanner;
 
-import clases.MovimientoInventario;
-import clases.Producto;
 import clases.Usuario;
+import excepciones.DatosInvalidosException;
+import excepciones.StockInsuficienteException;
 
 import servicios.InventarioServicio;
 
-import excepciones.DatosInvalidosException;
-import excepciones.ProductoNoEncontradoException;
-import excepciones.StockInsuficienteException;
-import excepciones.PermisoDenegadoException;
-
 public class MenuInventario {
 
-    private final Scanner scanner;
+    private final ValidacionMenu entrada;
     private final InventarioServicio inventarioServicio;
 
-    public MenuInventario(Scanner scanner,
-                          InventarioServicio inventarioServicio) {
+    public MenuInventario(
+            Scanner scanner,
+            InventarioServicio inventarioServicio) {
 
-        this.scanner = scanner;
+        this.entrada = new ValidacionMenu(scanner);
         this.inventarioServicio = inventarioServicio;
     }
-
-    // MENU DE INVENTARIO
 
     public void iniciar(Usuario administrador) {
 
@@ -39,249 +32,204 @@ public class MenuInventario {
             System.out.println("2. Egresar stock");
             System.out.println("3. Ajustar stock");
             System.out.println("4. Consultar stock");
-            System.out.println("5. Listar stock de productos");
-            System.out.println("6. Historial por producto");
-            System.out.println("7. Historial completo");
+            System.out.println("5. Listar stock");
+            System.out.println("6. Historial de un producto");
+            System.out.println("7. Historial general");
             System.out.println("0. Volver");
 
-            opcion = leerEntero("Seleccione una opcion: ");
+            opcion = entrada.opcion(0, 1, 2, 3, 4, 5, 6, 7);
 
-            try {
+            switch (opcion) {
 
-                switch (opcion) {
+                case 1 -> entrada.ejecutar(
+                        () -> ingresarStock(administrador));
 
-                    case 1:
-                        ingresarStock(administrador);
-                        break;
+                case 2 -> entrada.ejecutar(
+                        () -> egresarStock(administrador));
 
-                    case 2:
-                        egresarStock(administrador);
-                        break;
+                case 3 -> entrada.ejecutar(
+                        () -> ajustarStock(administrador));
 
-                    case 3:
-                        ajustarStock(administrador);
-                        break;
+                case 4 -> entrada.ejecutar(
+                        () -> consultarStock(administrador));
 
-                    case 4:
-                        consultarStock(administrador);
-                        break;
+                case 5 -> entrada.ejecutar(
+                        () -> entrada.mostrar(
+                                inventarioServicio.listarStock(
+                                        administrador)));
 
-                    case 5:
-                        listarStock(administrador);
-                        break;
+                case 6 -> entrada.ejecutar(
+                        () -> consultarHistorial(administrador));
 
-                    case 6:
-                        historialPorProducto(administrador);
-                        break;
-
-                    case 7:
-                        historialCompleto(administrador);
-                        break;
-
-                    case 0:
-                        break;
-
-                    default:
-                        System.out.println("Opcion invalida");
-                }
-
-            } catch (DatosInvalidosException |
-                     ProductoNoEncontradoException |
-                     StockInsuficienteException |
-                     PermisoDenegadoException |
-                     IllegalStateException e) {
-
-                System.out.println("Error: " + e.getMessage());
+                case 7 -> entrada.ejecutar(
+                        () -> entrada.mostrar(
+                                inventarioServicio.obtenerTodosMovimientos(
+                                        administrador)));
             }
 
         } while (opcion != 0);
     }
 
+    // SELECCIONAR PRODUCTO
+
+    private String seleccionarCodigo(Usuario administrador)
+            throws Exception {
+
+        return entrada.campo(() -> {
+
+            String codigo = entrada.textoObligatorio(
+                    "Codigo del producto: ", "codigo");
+
+            inventarioServicio.consultarStock(
+                    administrador, codigo);
+
+            return codigo;
+        });
+    }
+
     // INGRESAR STOCK
 
     private void ingresarStock(Usuario administrador)
-            throws ProductoNoEncontradoException,
-                   DatosInvalidosException,
-                   PermisoDenegadoException {
+            throws Exception {
 
-        String codigo = leerTexto("Codigo del producto: ");
-        int cantidad = leerEntero("Cantidad a ingresar: ");
-        String motivo = leerTexto("Motivo: ");
+        String codigo = seleccionarCodigo(administrador);
+
+        int stock = inventarioServicio.consultarStock(
+                administrador, codigo);
+
+        System.out.println("Stock actual: " + stock);
+
+        int cantidad = entrada.campo(() -> {
+
+            int valor = entrada.enteroPositivo(
+                    "Cantidad a ingresar: ");
+
+            if ((long) stock + valor > Integer.MAX_VALUE) {
+
+                throw new DatosInvalidosException(
+                        "La cantidad supera el limite de stock permitido.");
+            }
+
+            return valor;
+        });
+
+        String motivo = entrada.textoObligatorio(
+                "Motivo del ingreso: ", "motivo");
 
         inventarioServicio.ingresarStock(
                 administrador, codigo, cantidad, motivo);
 
-        System.out.println("Ingreso registrado correctamente");
-
-        mostrarStockActual(administrador, codigo);
+        mostrarResultado(administrador, codigo);
     }
 
     // EGRESAR STOCK
 
     private void egresarStock(Usuario administrador)
-            throws ProductoNoEncontradoException,
-                   DatosInvalidosException,
-                   StockInsuficienteException,
-                   PermisoDenegadoException {
+            throws Exception {
 
-        String codigo = leerTexto("Codigo del producto: ");
-        int cantidad = leerEntero("Cantidad a egresar: ");
-        String motivo = leerTexto("Motivo: ");
+        String codigo = seleccionarCodigo(administrador);
+
+        int stock = inventarioServicio.consultarStock(
+                administrador, codigo);
+
+        System.out.println("Stock disponible: " + stock);
+
+        if (stock == 0) {
+
+            throw new StockInsuficienteException(
+                    "El producto no tiene stock disponible.");
+        }
+
+        int cantidad = entrada.enteroEnRango(
+                "Cantidad a retirar: ", 1, stock);
+
+        String motivo = entrada.textoObligatorio(
+                "Motivo del egreso: ", "motivo");
 
         inventarioServicio.egresarStock(
                 administrador, codigo, cantidad, motivo);
 
-        System.out.println("Egreso registrado correctamente");
-
-        mostrarStockActual(administrador, codigo);
+        mostrarResultado(administrador, codigo);
     }
 
     // AJUSTAR STOCK
 
     private void ajustarStock(Usuario administrador)
-            throws ProductoNoEncontradoException,
-                   DatosInvalidosException,
-                   PermisoDenegadoException {
+            throws Exception {
 
-        String codigo = leerTexto("Codigo del producto: ");
+        String codigo = seleccionarCodigo(administrador);
 
-        mostrarStockActual(administrador, codigo);
+        int stock = inventarioServicio.consultarStock(
+                administrador, codigo);
 
-        int stockNuevo = leerEntero("Nuevo stock: ");
-        String motivo = leerTexto("Motivo del ajuste: ");
+        System.out.println("Stock actual: " + stock);
+
+        int nuevoStock = entrada.campo(() -> {
+
+            int valor = entrada.enteroNoNegativo(
+                    "Nuevo stock: ");
+
+            if (valor == stock) {
+
+                throw new DatosInvalidosException(
+                        "El nuevo stock no puede ser igual al actual.");
+            }
+
+            return valor;
+        });
+
+        String motivo = entrada.textoObligatorio(
+                "Motivo del ajuste: ", "motivo");
+
+        if (!entrada.confirmar(
+                "Confirma el ajuste? (S/N): ")) {
+
+            System.out.println("Operacion cancelada.");
+            return;
+        }
 
         inventarioServicio.ajustarStock(
-                administrador, codigo, stockNuevo, motivo);
+                administrador, codigo, nuevoStock, motivo);
 
-        System.out.println("Ajuste registrado correctamente");
-
-        mostrarStockActual(administrador, codigo);
+        mostrarResultado(administrador, codigo);
     }
 
     // CONSULTAR STOCK
 
     private void consultarStock(Usuario administrador)
-            throws ProductoNoEncontradoException,
-                   DatosInvalidosException,
-                   PermisoDenegadoException {
+            throws Exception {
 
-        String codigo = leerTexto("Codigo del producto: ");
-
-        mostrarStockActual(administrador, codigo);
-    }
-
-    // MOSTRAR STOCK ACTUAL
-
-    private void mostrarStockActual(Usuario administrador,
-                                    String codigo)
-            throws ProductoNoEncontradoException,
-                   DatosInvalidosException,
-                   PermisoDenegadoException {
+        String codigo = seleccionarCodigo(administrador);
 
         int stock = inventarioServicio.consultarStock(
                 administrador, codigo);
 
-        System.out.println("Stock actual: " + stock + " unidades");
+        System.out.println("Stock disponible: " + stock);
     }
 
-    // LISTAR STOCK DE PRODUCTOS
+    // CONSULTAR HISTORIAL
 
-    private void listarStock(Usuario administrador)
-            throws PermisoDenegadoException {
+    private void consultarHistorial(Usuario administrador)
+            throws Exception {
 
-        System.out.println("\n=== STOCK DE PRODUCTOS ===");
+        String codigo = seleccionarCodigo(administrador);
 
-        List<Producto> productos =
-                inventarioServicio.listarStock(administrador);
-
-        if (productos.isEmpty()) {
-
-            System.out.println("No hay productos registrados");
-            return;
-        }
-
-        for (Producto producto : productos) {
-
-            System.out.println(
-                    "Codigo: " + producto.getCodigo() +
-                    " | Nombre: " + producto.getNombre() +
-                    " | Stock: " + producto.getStock() +
-                    " | Estado: " + producto.getEstado());
-        }
-    }
-
-    // HISTORIAL POR PRODUCTO
-
-    private void historialPorProducto(Usuario administrador)
-            throws ProductoNoEncontradoException,
-                   DatosInvalidosException,
-                   PermisoDenegadoException {
-
-        String codigo = leerTexto("Codigo del producto: ");
-
-        List<MovimientoInventario> movimientos =
+        entrada.mostrar(
                 inventarioServicio.obtenerHistorial(
-                        administrador, codigo);
-
-        mostrarMovimientos(movimientos);
+                        administrador, codigo));
     }
 
-    // HISTORIAL COMPLETO
+    // MOSTRAR RESULTADO
 
-    private void historialCompleto(Usuario administrador)
-            throws PermisoDenegadoException {
+    private void mostrarResultado(
+            Usuario administrador, String codigo)
+            throws Exception {
 
-        List<MovimientoInventario> movimientos =
-                inventarioServicio.obtenerTodosMovimientos(
-                        administrador);
+        System.out.println(
+                "Movimiento registrado correctamente.");
 
-        mostrarMovimientos(movimientos);
-    }
-
-    // MOSTRAR MOVIMIENTOS
-
-    private void mostrarMovimientos(
-            List<MovimientoInventario> movimientos) {
-
-        System.out.println("\n=== HISTORIAL DE INVENTARIO ===");
-
-        if (movimientos.isEmpty()) {
-
-            System.out.println("No hay movimientos registrados");
-            return;
-        }
-
-        for (MovimientoInventario movimiento : movimientos) {
-
-            System.out.println(movimiento);
-        }
-    }
-
-    // LEER TEXTO
-
-    private String leerTexto(String mensaje) {
-
-        System.out.print(mensaje);
-
-        return scanner.nextLine();
-    }
-
-    // LEER NUMEROS
-
-    private int leerEntero(String mensaje) {
-
-        while (true) {
-
-            try {
-
-                System.out.print(mensaje);
-
-                return Integer.parseInt(scanner.nextLine().trim());
-
-            } catch (NumberFormatException e) {
-
-                System.out.println("Debe ingresar un numero valido");
-            }
-        }
+        System.out.println("Stock actualizado: " +
+                inventarioServicio.consultarStock(
+                        administrador, codigo));
     }
 }

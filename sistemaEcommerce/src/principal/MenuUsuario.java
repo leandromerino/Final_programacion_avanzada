@@ -11,7 +11,6 @@ import excepciones.*;
 public class MenuUsuario {
 
     private final EntradaConsola entrada;
-
     private final UsuarioServicio usuarioServicio;
 
     private final MenuRol menuRol;
@@ -41,8 +40,8 @@ public class MenuUsuario {
             MenuReporte menuReporte) {
 
         this.entrada = new EntradaConsola(scanner);
-
         this.usuarioServicio = usuarioServicio;
+
         this.menuRol = new MenuRol(scanner, usuarioServicio);
         this.menuCategoria = menuCategoria;
         this.menuProducto = menuProducto;
@@ -60,33 +59,45 @@ public class MenuUsuario {
 
     public void crearAdministradorInicial() {
 
-        boolean creado = false;
-
-        while (!creado) {
+        while (true) {
 
             System.out.println(
                     "\n=== ADMINISTRADOR INICIAL ===");
 
             try {
 
-                String nombre = entrada.texto("Nombre: ");
-                String apellido = entrada.texto("Apellido: ");
-                String email = entrada.texto("Email: ");
-                String contrasena = entrada.clave("Contrasena: ");
+                String nombre = entrada.textoObligatorio(
+                        "Nombre: ", "nombre");
+
+                String apellido = entrada.textoObligatorio(
+                        "Apellido: ", "apellido");
+
+                String email = entrada.email("Email: ");
+
+                String contrasena = entrada.claveMinima(
+                        "Contrasena: ", 8, false);
 
                 usuarioServicio.crearAdministradorInicial(
                         nombre, apellido, email, contrasena);
 
                 System.out.println(
-                        "Administrador creado correctamente");
+                        "Administrador creado correctamente.");
 
-                creado = true;
+                return;
 
             } catch (DatosInvalidosException |
-                     UsuarioDuplicadoException |
-                     PermisoDenegadoException e) {
+                     UsuarioDuplicadoException e) {
 
-                System.out.println("Error: " + e.getMessage());
+                entrada.mostrarError(e);
+
+                System.out.println(
+                        "Vuelva a ingresar los datos.");
+
+            } catch (PermisoDenegadoException e) {
+
+                entrada.mostrarError(e);
+
+                return;
             }
         }
     }
@@ -114,11 +125,13 @@ public class MenuUsuario {
 
                 case 0:
                 case 13:
-                    System.out.println("Hasta luego");
+                    System.out.println("Hasta luego.");
                     break;
 
                 default:
-                    System.out.println("Opcion invalida");
+                    System.out.println(
+                            "Error: Opcion invalida. " +
+                            "Seleccione una opcion del menu.");
             }
 
         } while (opcion != 0 && opcion != 13);
@@ -128,47 +141,73 @@ public class MenuUsuario {
 
     private void iniciarSesion() {
 
-        try {
+        while (true) {
 
-            System.out.println("\n=== INICIO DE SESION ===");
+            try {
 
-            String email = entrada.texto("Email: ");
+                System.out.println("\n=== INICIO DE SESION ===");
 
-            String contrasena = entrada.clave(
-                    "Contrasena: ");
+                String email = entrada.email("Email: ");
 
-            Usuario usuario = usuarioServicio.iniciarSesion(
-                    email, contrasena);
+                String contrasena = entrada.clave(
+                        "Contrasena: ");
 
-            System.out.println(
-                    "Bienvenido " + usuario.getNombre());
+                if (contrasena.isBlank()) {
 
-            System.out.println("Rol: " + usuario.getRol());
+                    throw new DatosInvalidosException(
+                            "La contrasena no puede estar vacia.");
+                }
 
-            switch (usuario.getRol()) {
+                Usuario usuario = usuarioServicio.iniciarSesion(
+                        email, contrasena);
 
-                case ADMINISTRADOR:
-                    menuAdministrador(usuario);
-                    break;
+                System.out.println(
+                        "\nSesion iniciada correctamente.");
 
-                case CLIENTE:
-                    menuCliente(usuario);
-                    break;
+                System.out.println(
+                        "Bienvenido " + usuario.getNombre());
 
-                case OPERADOR_VENTAS:
-                    menuOperadorVentas(usuario);
-                    break;
+                System.out.println(
+                        "Rol: " + usuario.getRol());
 
-                case RESPONSABLE_LOGISTICA:
-                    menuResponsableLogistica(usuario);
-                    break;
+                switch (usuario.getRol()) {
+
+                    case ADMINISTRADOR:
+                        menuAdministrador(usuario);
+                        break;
+
+                    case CLIENTE:
+                        menuCliente(usuario);
+                        break;
+
+                    case OPERADOR_VENTAS:
+                        menuOperadorVentas(usuario);
+                        break;
+
+                    case RESPONSABLE_LOGISTICA:
+                        menuResponsableLogistica(usuario);
+                        break;
+                }
+
+                return;
+
+            } catch (DatosInvalidosException |
+                     PermisoDenegadoException e) {
+
+                entrada.mostrarError(e);
+
+                if (!entrada.confirmar(
+                        "Desea volver a intentarlo? (S/N): ")) {
+
+                    return;
+                }
+
+            } catch (IllegalStateException e) {
+
+                entrada.mostrarError(e);
+
+                return;
             }
-
-        } catch (DatosInvalidosException |
-                 PermisoDenegadoException |
-                 IllegalStateException e) {
-
-            System.out.println("Error: " + e.getMessage());
         }
     }
 
@@ -219,11 +258,13 @@ public class MenuUsuario {
                     break;
 
                 case 0:
-                    System.out.println("Sesion cerrada");
+                    System.out.println("Sesion cerrada.");
                     break;
 
                 default:
-                    System.out.println("Opcion invalida");
+                    System.out.println(
+                            "Error: Opcion invalida. " +
+                            "Seleccione una opcion del menu.");
             }
 
         } while (opcion != 0);
@@ -281,11 +322,13 @@ public class MenuUsuario {
                     break;
 
                 case 0:
-                    System.out.println("Sesion cerrada");
+                    System.out.println("Sesion cerrada.");
                     break;
 
                 default:
-                    System.out.println("Opcion invalida");
+                    System.out.println(
+                            "Error: Opcion invalida. " +
+                            "Seleccione una opcion del menu.");
             }
 
         } while (opcion != 0);
@@ -335,11 +378,13 @@ public class MenuUsuario {
                     break;
 
                 case 0:
-                    System.out.println("Sesion cerrada");
+                    System.out.println("Sesion cerrada.");
                     break;
 
                 default:
-                    System.out.println("Opcion invalida");
+                    System.out.println(
+                            "Error: Opcion invalida. " +
+                            "Seleccione una opcion del menu.");
             }
 
         } while (opcion != 0);
@@ -375,11 +420,13 @@ public class MenuUsuario {
                     break;
 
                 case 0:
-                    System.out.println("Sesion cerrada");
+                    System.out.println("Sesion cerrada.");
                     break;
 
                 default:
-                    System.out.println("Opcion invalida");
+                    System.out.println(
+                            "Error: Opcion invalida. " +
+                            "Seleccione una opcion del menu.");
             }
 
         } while (opcion != 0);
@@ -403,8 +450,8 @@ public class MenuUsuario {
             System.out.println("7. Desactivar usuario");
             System.out.println("0. Volver");
 
-            opcion = entrada.entero(
-                    "Seleccione una opcion: ");
+            opcion = entrada.enteroEnRango(
+                    "Seleccione una opcion: ", 0, 7);
 
             try {
 
@@ -440,9 +487,6 @@ public class MenuUsuario {
 
                     case 0:
                         break;
-
-                    default:
-                        System.out.println("Opcion invalida");
                 }
 
             } catch (DatosInvalidosException |
@@ -451,7 +495,7 @@ public class MenuUsuario {
                      PermisoDenegadoException |
                      IllegalStateException e) {
 
-                System.out.println("Error: " + e.getMessage());
+                entrada.mostrarError(e);
             }
 
         } while (opcion != 0);
@@ -464,23 +508,53 @@ public class MenuUsuario {
                    UsuarioDuplicadoException,
                    PermisoDenegadoException {
 
-        String nombre = entrada.texto("Nombre: ");
-        String apellido = entrada.texto("Apellido: ");
-        String email = entrada.texto("Email: ");
-        String contrasena = entrada.clave("Contrasena: ");
+        while (true) {
 
-        Rol rol = seleccionarRol();
+            System.out.println("\n=== REGISTRAR USUARIO ===");
 
-        usuarioServicio.registrar(
-                administrador,
-                nombre,
-                apellido,
-                email,
-                contrasena,
-                rol);
+            try {
 
-        System.out.println(
-                "Usuario registrado correctamente");
+                String nombre = entrada.textoObligatorio(
+                        "Nombre: ", "nombre");
+
+                String apellido = entrada.textoObligatorio(
+                        "Apellido: ", "apellido");
+
+                String email = solicitarEmailDisponible(
+                        administrador, 0);
+
+                String contrasena = entrada.claveMinima(
+                        "Contrasena (minimo 8 caracteres): ",
+                        8,
+                        false);
+
+                Rol rol = seleccionarRol();
+
+                usuarioServicio.registrar(
+                        administrador,
+                        nombre,
+                        apellido,
+                        email,
+                        contrasena,
+                        rol);
+
+                System.out.println(
+                        "\nUsuario registrado correctamente.");
+
+                return;
+
+            } catch (DatosInvalidosException |
+                     UsuarioDuplicadoException e) {
+
+                entrada.mostrarError(e);
+
+                if (!entrada.confirmar(
+                        "Desea volver a intentarlo? (S/N): ")) {
+
+                    return;
+                }
+            }
+        }
     }
 
     // MODIFICAR USUARIO
@@ -491,38 +565,139 @@ public class MenuUsuario {
                    UsuarioDuplicadoException,
                    PermisoDenegadoException {
 
-        int id = entrada.entero("ID del usuario: ");
+        System.out.println("\n=== MODIFICAR USUARIO ===");
 
-        Usuario usuario = usuarioServicio.buscarPorId(
-                administrador, id);
+        Usuario usuario = seleccionarUsuario(administrador);
 
-        System.out.println(usuario);
+        if (usuario == null) {
 
-        String nombre = entrada.texto("Nuevo nombre: ");
-        String apellido = entrada.texto("Nuevo apellido: ");
-        String email = entrada.texto("Nuevo email: ");
-
-        String contrasena = entrada.clave(
-                "Nueva contrasena (Enter para conservar): ");
-
-        if (contrasena.isEmpty()) {
-
-            contrasena = null;
+            return;
         }
 
-        Rol rol = seleccionarRol();
+        while (true) {
 
-        usuarioServicio.modificar(
-                administrador,
-                id,
-                nombre,
-                apellido,
-                email,
-                contrasena,
-                rol);
+            try {
 
-        System.out.println(
-                "Usuario modificado correctamente");
+                System.out.println(usuario);
+
+                String nombre = entrada.textoObligatorio(
+                        "Nuevo nombre: ", "nombre");
+
+                String apellido = entrada.textoObligatorio(
+                        "Nuevo apellido: ", "apellido");
+
+                String email = solicitarEmailDisponible(
+                        administrador, usuario.getId());
+
+                String contrasena = entrada.claveMinima(
+                        "Nueva contrasena (Enter para conservar): ",
+                        8,
+                        true);
+
+                Rol rol;
+
+                if (usuario.getId() == administrador.getId()) {
+
+                    rol = usuario.getRol();
+
+                    System.out.println(
+                            "Se conservara su rol de administrador.");
+
+                } else {
+
+                    rol = seleccionarRol();
+                }
+
+                usuarioServicio.modificar(
+                        administrador,
+                        usuario.getId(),
+                        nombre,
+                        apellido,
+                        email,
+                        contrasena,
+                        rol);
+
+                System.out.println(
+                        "\nUsuario modificado correctamente.");
+
+                return;
+
+            } catch (DatosInvalidosException |
+                     UsuarioDuplicadoException e) {
+
+                entrada.mostrarError(e);
+
+                if (!entrada.confirmar(
+                        "Desea volver a intentarlo? (S/N): ")) {
+
+                    return;
+                }
+            }
+        }
+    }
+
+    // VALIDAR EMAIL DISPONIBLE
+
+    private String solicitarEmailDisponible(
+            Usuario administrador,
+            int idUsuarioActual)
+            throws PermisoDenegadoException {
+
+        while (true) {
+
+            String email = entrada.email("Email: ");
+
+            boolean existe = usuarioServicio.listar(administrador)
+                    .stream()
+                    .anyMatch(usuario ->
+                            usuario.getId() != idUsuarioActual &&
+                            usuario.getEmail().equalsIgnoreCase(email));
+
+            if (!existe) {
+
+                return email;
+            }
+
+            System.out.println(
+                    "Error: El email ingresado ya esta registrado.");
+
+            System.out.println(
+                    "Ingrese un email diferente.");
+        }
+    }
+
+    // SELECCIONAR USUARIO Y VALIDAR ID
+
+    private Usuario seleccionarUsuario(
+            Usuario administrador)
+            throws PermisoDenegadoException {
+
+        while (true) {
+
+            int id = entrada.enteroNoNegativo(
+                    "ID del usuario (0 para cancelar): ");
+
+            if (id == 0) {
+
+                System.out.println("Operacion cancelada.");
+
+                return null;
+            }
+
+            try {
+
+                return usuarioServicio.buscarPorId(
+                        administrador, id);
+
+            } catch (UsuarioNoEncontradoException e) {
+
+                System.out.println(
+                        "Error: No existe un usuario con ID " + id + ".");
+
+                System.out.println(
+                        "Ingrese nuevamente el ID.");
+            }
+        }
     }
 
     // ELIMINAR USUARIO
@@ -531,32 +706,45 @@ public class MenuUsuario {
             throws UsuarioNoEncontradoException,
                    PermisoDenegadoException {
 
-        int id = entrada.entero("ID del usuario: ");
+        System.out.println("\n=== ELIMINAR USUARIO ===");
+
+        Usuario usuario = seleccionarUsuario(administrador);
+
+        if (usuario == null) {
+
+            return;
+        }
+
+        System.out.println(usuario);
 
         if (entrada.confirmar(
                 "Confirma la eliminacion? (S/N): ")) {
 
-            usuarioServicio.eliminar(administrador, id);
+            usuarioServicio.eliminar(
+                    administrador, usuario.getId());
 
             System.out.println(
-                    "Usuario eliminado correctamente");
+                    "Usuario eliminado correctamente.");
 
         } else {
 
-            System.out.println("Operacion cancelada");
+            System.out.println("Operacion cancelada.");
         }
     }
 
     // BUSCAR USUARIO
 
     private void buscarUsuario(Usuario administrador)
-            throws UsuarioNoEncontradoException,
-                   PermisoDenegadoException {
+            throws PermisoDenegadoException {
 
-        int id = entrada.entero("ID del usuario: ");
+        System.out.println("\n=== BUSCAR USUARIO ===");
 
-        System.out.println(
-                usuarioServicio.buscarPorId(administrador, id));
+        Usuario usuario = seleccionarUsuario(administrador);
+
+        if (usuario != null) {
+
+            System.out.println(usuario);
+        }
     }
 
     // LISTAR USUARIOS
@@ -576,12 +764,20 @@ public class MenuUsuario {
             throws UsuarioNoEncontradoException,
                    PermisoDenegadoException {
 
-        int id = entrada.entero("ID del usuario: ");
+        System.out.println("\n=== ACTIVAR USUARIO ===");
 
-        usuarioServicio.activar(administrador, id);
+        Usuario usuario = seleccionarUsuario(administrador);
+
+        if (usuario == null) {
+
+            return;
+        }
+
+        usuarioServicio.activar(
+                administrador, usuario.getId());
 
         System.out.println(
-                "Usuario activado correctamente");
+                "Usuario activado correctamente.");
     }
 
     // DESACTIVAR USUARIO
@@ -590,12 +786,20 @@ public class MenuUsuario {
             throws UsuarioNoEncontradoException,
                    PermisoDenegadoException {
 
-        int id = entrada.entero("ID del usuario: ");
+        System.out.println("\n=== DESACTIVAR USUARIO ===");
 
-        usuarioServicio.desactivar(administrador, id);
+        Usuario usuario = seleccionarUsuario(administrador);
+
+        if (usuario == null) {
+
+            return;
+        }
+
+        usuarioServicio.desactivar(
+                administrador, usuario.getId());
 
         System.out.println(
-                "Usuario desactivado correctamente");
+                "Usuario desactivado correctamente.");
     }
 
     // SELECCIONAR ROL
